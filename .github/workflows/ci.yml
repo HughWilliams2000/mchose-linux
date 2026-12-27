@@ -22,7 +22,8 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        # v6.0.3+ is required: the repository uses the SHA-256 object format.
+        uses: actions/checkout@v6
 
       - name: Install Linux build dependencies
         run: |
