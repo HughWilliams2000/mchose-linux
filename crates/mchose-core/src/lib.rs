@@ -6,7 +6,9 @@
 //! now this crate exposes the safe, read-only device inventory that both
 //! frontends can use while protocol support is being built.
 
-pub use mchose_hid::{enumerate_devices, HidrawDevice, MCHOSE_VENDOR_ID};
+pub use mchose_hid::{
+    enumerate_devices, enumerate_public_devices, HidrawDevice, MCHOSE_VENDOR_ID, REDACTED_UNIQ,
+};
 
 /// Human-facing application name.
 pub const APP_NAME: &str = "MCHOSE Linux";

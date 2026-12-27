@@ -20,3 +20,8 @@ mchose-core = { path = "crates/mchose-core" }
 mchose-hid = { path = "crates/mchose-hid" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# Ship release binaries without symbols: smaller artifacts and no local build
+# paths or symbol names beyond what the panic messages already carry.
+[profile.release]
+strip = "symbols"

@@ -30,7 +30,19 @@
 ### Changed
 
 - 发布流水线收窄为单个 `ubuntu-22.04`（amd64）任务、只构建 `.deb`；`bundle.targets` 同步改为 `deb`；
-- `actions/checkout` 升级到 v6，以支持 SHA-256 对象格式的仓库。
+- `actions/checkout` 升级到 v6，以支持 SHA-256 对象格式的仓库；
+- udev 规则只对 `bInterfaceProtocol=="00"` 的配置接口授权 `uaccess`，键盘（`01`）/鼠标（`02`）hidraw 节点不再获得会话 ACL；
+- `mchose list --json` 默认把设备序列号（`HID_UNIQ`）显示为 `<redacted>`，新增 `--full` 才输出原始序列号；桌面 UI 不再显示序列号；
+- Tauri 配置加上最小化 CSP，`capabilities/default.json` 不再授予任何 `core:*` 权限（仅保留应用自身的只读枚举命令）；
+- 发布流水线权限按 job 拆分（`packages` 只读、`release` 可写），第三方 action 固定到 commit SHA，Rust 工具链改用 runner 自带 `rustup`；
+- 构建时用 `--remap-path-prefix` 重写 `$CARGO_HOME`/`$RUSTUP_HOME`/工作区路径，并设置 `[profile.release] strip = "symbols"`，产物不再包含构建机路径与用户名；
+- 设备报告模板和 `tools/usbmon-capture.sh` 增加序列号与整总线抓包提示。
+
+### Security
+
+- 收紧 udev 规则授权范围，避免桌面会话进程读取原始按键/指针报文；
+- 默认脱敏设备序列号，避免在 issue、日志和截图中泄露；
+- 桌面 WebView 启用 CSP 并移除 `core:*` 权限，缩小攻击面。
 
 ### Notes
 

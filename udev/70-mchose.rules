@@ -2,9 +2,22 @@
 # configuration nodes. The standard keyboard/mouse/consumer interfaces remain
 # under the Linux kernel HID drivers.
 #
+# Keyboard (bInterfaceProtocol 01) and mouse (02) interfaces are excluded on
+# purpose: their hidraw nodes carry raw input reports and must not become
+# readable by every process of the desktop session. Only interfaces that
+# declare HID protocol "none" (00), i.e. the vendor configuration channels,
+# are granted access. The rule fails closed: if the interface protocol cannot
+# be determined, no access is granted.
+#
+# udev(7) requires all ATTRS{} keys of one rule to match on the same parent
+# device. idVendor/idProduct live on the USB device while bInterfaceProtocol
+# lives on the USB interface, so the vendor/product match marks the node first
+# and a second rule applies the protocol filter on that mark.
+#
 # Packaging installs this file as /usr/lib/udev/rules.d/70-mchose.rules.
 # For manual development copies, use /etc/udev/rules.d/70-mchose.rules and run:
 #   sudo udevadm control --reload-rules
 #   sudo udevadm trigger --subsystem-match=hidraw
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3837", ATTRS{idProduct}=="2020", TAG+="uaccess"
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3837", ATTRS{idProduct}=="3033", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3837", ATTRS{idProduct}=="2020", ENV{MCHOSE_HIDRAW}="1"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3837", ATTRS{idProduct}=="3033", ENV{MCHOSE_HIDRAW}="1"
+SUBSYSTEM=="hidraw", ENV{MCHOSE_HIDRAW}=="1", ATTRS{bInterfaceProtocol}=="00", TAG+="uaccess"

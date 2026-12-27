@@ -9,3 +9,6 @@ description = "Read-only Linux hidraw enumeration for MCHOSE devices"
 
 [dependencies]
 serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -62,7 +62,10 @@ mkdir -p "$output_dir"
 
 printf 'Capturing bus %s to %s\n' "$busnum" "$output"
 printf 'Perform one UI action in Chrome, then press Ctrl+C to stop.\n'
-printf 'Remember to call mchoseHid.mark("...") around the same action.\n\n'
+printf 'Remember to call mchoseHid.mark("...") around the same action.\n'
+printf 'Note: usbmon records the whole bus, so other USB devices on bus %s may\n' "$busnum"
+printf 'appear in the capture. Keep the file in captures/ (ignored by git), filter\n'
+printf 'it down to the MCHOSE device, and never attach raw captures publicly.\n\n'
 
 tshark -i "usbmon${busnum}" -w "$output"
 

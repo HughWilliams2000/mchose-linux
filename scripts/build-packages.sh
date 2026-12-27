@@ -19,6 +19,13 @@ if ! cargo tauri --version >/dev/null 2>&1; then
     exit 1
 fi
 
+# Keep local build paths (and with them the local user name) out of the
+# shipped binary: without this, panic locations embed $CARGO_HOME, $RUSTUP_HOME
+# and $PWD.
+CARGO_HOME_DIR="${CARGO_HOME:-$HOME/.cargo}"
+RUSTUP_HOME_DIR="${RUSTUP_HOME:-$HOME/.rustup}"
+export RUSTFLAGS="${RUSTFLAGS:+${RUSTFLAGS} }--remap-path-prefix=${CARGO_HOME_DIR}=/cargo --remap-path-prefix=${RUSTUP_HOME_DIR}=/rustup --remap-path-prefix=${ROOT}=/src"
+
 # The first release is the x86_64 .deb only. Override BUNDLES to try the other
 # bundlers locally, e.g. BUNDLES=deb,rpm scripts/build-packages.sh
 BUNDLES="${BUNDLES:-deb}"

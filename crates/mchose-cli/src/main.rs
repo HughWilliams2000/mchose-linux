@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use mchose_core::{enumerate_devices, APP_NAME, APP_VERSION};
+use mchose_core::{enumerate_devices, HidrawDevice, APP_NAME, APP_VERSION};
 use std::env;
 use std::process::ExitCode;
 
@@ -27,9 +27,11 @@ fn main() -> ExitCode {
 
 fn list_devices(args: &[String]) -> ExitCode {
     let mut json = false;
+    let mut full = false;
     for arg in args {
         match arg.as_str() {
             "--json" => json = true,
+            "--full" => full = true,
             "--help" | "-h" => {
                 print_help();
                 return ExitCode::SUCCESS;
@@ -51,7 +53,14 @@ fn list_devices(args: &[String]) -> ExitCode {
     };
 
     if json {
-        match serde_json::to_string_pretty(&devices) {
+        // Device serials (`HID_UNIQ`) are hidden unless the caller explicitly
+        // asked for the raw inventory with `--full`.
+        let payload: Vec<_> = if full {
+            devices
+        } else {
+            devices.iter().map(HidrawDevice::redacted).collect()
+        };
+        match serde_json::to_string_pretty(&payload) {
             Ok(output) => println!("{output}"),
             Err(error) => {
                 eprintln!("failed to encode JSON: {error}");
@@ -96,9 +105,11 @@ fn print_help() {
     println!("{APP_NAME} {APP_VERSION}");
     println!();
     println!("用法:");
-    println!("  mchose list [--json]       列出 Linux hidraw 节点（只读）");
+    println!("  mchose list [--json] [--full]");
+    println!("                             列出 Linux hidraw 节点（只读）");
     println!("  mchose version             显示版本");
     println!("  mchose help                显示帮助");
     println!();
+    println!("默认隐藏设备序列号（HID_UNIQ）；仅在确认安全时使用 --full 显示原始序列号。");
     println!("该命令不会打开 /dev/hidraw*，也不会发送任何 HID 报文。");
 }

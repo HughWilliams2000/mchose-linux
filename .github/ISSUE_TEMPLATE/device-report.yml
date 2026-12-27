@@ -9,6 +9,11 @@ body:
         installers, extracted application files, or firmware images. Read-only
         device reports and sanitized protocol fixtures are welcome.
 
+        Before pasting any command output, keep your device serial private:
+        `mchose list --json` already prints `<redacted>` unless you pass
+        `--full`, so please do not use `--full` here. Also remove unrelated
+        devices and any host names, user names, or paths from the output.
+
   - type: input
     id: model
     attributes:

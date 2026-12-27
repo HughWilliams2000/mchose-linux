@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
+  "description": "Capability for the main window: no core or plugin commands are granted to the webview. The only IPC entry point is the app's own read-only command, which is not covered by this ACL.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": []
 }

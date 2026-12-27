@@ -17,7 +17,7 @@
 | Git / 发布 | [Git 与发布流程](docs/04-git-and-release.md) |
 | 接手开发 | [VSCode / Cline 交接文档](HANDOFF.md) |
 | 许可证 | GPL-3.0-or-later |
-| 设备枚举 | `mchose list [--json]`，只读 sysfs，不打开 `/dev/hidraw` |
+| 设备枚举 | `mchose list [--json] [--full]`，只读 sysfs，不打开 `/dev/hidraw`；默认隐藏设备序列号 |
 | 配置写入 | 尚未开放 |
 | Linux 安装包 | 已配置 CI，尚未发布首个候选版本 |
 
@@ -106,8 +106,10 @@ cargo install tauri-cli --version 2.13.1 --locked
 
 ```bash
 # 查看当前 Linux hidraw 节点（只读）
+# 默认把设备序列号（HID_UNIQ）显示为 <redacted>；--full 才会输出原始序列号
 cargo run -p mchose-cli -- list
 cargo run -p mchose-cli -- list --json
+cargo run -p mchose-cli -- list --json --full
 
 # 启动桌面壳
 cargo tauri dev
@@ -126,7 +128,7 @@ scripts/build-packages.sh
 
 ### udev 权限
 
-当前开发用规则覆盖 K99 V3 的 `3837:2020` 与 `3837:3033`，采用 `uaccess` 而不是 `0666`：
+当前开发用规则覆盖 K99 V3 的 `3837:2020` 与 `3837:3033`，采用 `uaccess` 而不是 `0666`。规则只授权 `bInterfaceProtocol=="00"` 的配置接口，键盘（`01`）和鼠标（`02`）hidraw 节点不会拿到会话 ACL，按键/指针报文仍只由内核 HID 驱动读取：
 
 ```bash
 sudo cp udev/70-mchose.rules /etc/udev/rules.d/70-mchose.rules

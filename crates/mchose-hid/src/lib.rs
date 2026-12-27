@@ -21,6 +21,9 @@ pub const K99_V3_WIRELESS_PRODUCT_ID: u16 = 0x3033;
 
 const HIDRAW_SYSFS: &str = "/sys/class/hidraw";
 
+/// Placeholder that replaces a device serial (`HID_UNIQ`) in default output.
+pub const REDACTED_UNIQ: &str = "<redacted>";
+
 /// Information about one Linux hidraw node.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct HidrawDevice {
@@ -44,6 +47,33 @@ pub struct HidrawDevice {
     pub report_descriptor_len: usize,
     /// Whether the node reports a MCHOSE vendor ID.
     pub is_mchose: bool,
+}
+
+impl HidrawDevice {
+    /// Return a copy whose device serial is replaced by [`REDACTED_UNIQ`].
+    ///
+    /// `HID_UNIQ` is normally the device serial number, a stable identifier
+    /// that links a keyboard to a person. Default tool output hides it so that
+    /// copied logs and bug reports do not leak it; callers that really need
+    /// the raw value must opt in explicitly.
+    pub fn redacted(&self) -> Self {
+        let mut device = self.clone();
+        device.uniq = match device.uniq.as_deref() {
+            Some(value) if !value.is_empty() => Some(REDACTED_UNIQ.to_owned()),
+            _ => None,
+        };
+        device
+    }
+}
+
+/// Enumerate hidraw nodes with device serials hidden.
+///
+/// This is the default entry point for CLI and desktop UI output. The raw
+/// inventory stays available through [`enumerate_devices`] for diagnostics
+/// that the user explicitly requested.
+pub fn enumerate_public_devices() -> io::Result<Vec<HidrawDevice>> {
+    let devices = enumerate_devices()?;
+    Ok(devices.iter().map(HidrawDevice::redacted).collect())
 }
 
 /// Enumerate all Linux hidraw nodes without opening any device node.
@@ -214,5 +244,49 @@ mod tests {
         let mut names = vec!["hidraw10", "hidraw2", "hidraw1"];
         names.sort_by_key(|name| hidraw_index(name));
         assert_eq!(names, vec!["hidraw1", "hidraw2", "hidraw10"]);
+    }
+
+    fn sample_device(uniq: Option<&str>) -> HidrawDevice {
+        HidrawDevice {
+            hidraw: "hidraw4".to_owned(),
+            dev_path: PathBuf::from("/dev/hidraw4"),
+            bus: 3,
+            vendor_id: 0x3837,
+            product_id: 0x3033,
+            name: Some("MCHOSE K99 V3 2.4G".to_owned()),
+            phys: Some("usb-0000:00:14.0-4/input1".to_owned()),
+            uniq: uniq.map(str::to_owned),
+            report_descriptor_len: 123,
+            is_mchose: true,
+        }
+    }
+
+    #[test]
+    fn redacts_device_serial() {
+        let device = sample_device(Some("0123456789ABCDEF0123456789ABCDEF"));
+        let redacted = device.redacted();
+
+        assert_eq!(redacted.uniq.as_deref(), Some(REDACTED_UNIQ));
+        assert_eq!(redacted.hidraw, device.hidraw);
+        assert_eq!(redacted.phys, device.phys);
+        assert_eq!(redacted.report_descriptor_len, device.report_descriptor_len);
+        assert_eq!(redacted.is_mchose, device.is_mchose);
+        // The original value must survive for callers that opt in.
+        assert_eq!(device.uniq.as_deref(), Some("0123456789ABCDEF0123456789ABCDEF"));
+    }
+
+    #[test]
+    fn redacted_serial_is_not_serialized() {
+        let device = sample_device(Some("0123456789ABCDEF0123456789ABCDEF"));
+        let json = serde_json::to_string(&device.redacted()).unwrap();
+
+        assert!(json.contains(REDACTED_UNIQ), "{json}");
+        assert!(!json.contains("012345670CD0"), "{json}");
+    }
+
+    #[test]
+    fn redaction_drops_empty_and_missing_serials() {
+        assert_eq!(sample_device(None).redacted().uniq, None);
+        assert_eq!(sample_device(Some("")).redacted().uniq, None);
     }
 }

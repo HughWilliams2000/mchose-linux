@@ -46,7 +46,8 @@ function deviceCard(device) {
   appendMeta("bus", String(device.bus));
   appendMeta("descriptor", `${device.report_descriptor_len} B`);
   if (device.phys) appendMeta("phys", device.phys);
-  if (device.uniq) appendMeta("uniq", device.uniq);
+  // Device serials (HID_UNIQ) are intentionally not rendered: they identify a
+  // specific unit and are redacted by the Rust backend before reaching the UI.
 
   card.append(head, meta);
   return card;
