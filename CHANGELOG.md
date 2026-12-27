@@ -34,7 +34,7 @@
 
 ### Added
 
-- 首个发布（2026-12-27）：仅 `mchose-linux_0.1.0_amd64.deb`（x86_64，由 GitHub Actions 在 Ubuntu 22.04 上构建），当前资产 `sha256:21705e16e0ab832316ddd1f58de24c5304093a23515afdde6cfc17392269a748`，附带 `SHA256SUMS`；RPM/AppImage/AUR/arm64 尚未提供。
+- 首个发布（2026-12-27）：仅 `mchose-linux_0.1.0_amd64.deb`（x86_64，2,741,906 B，由 GitHub Actions 在 Ubuntu 22.04 上构建），当前资产 `sha256:69073ce0d55ddd3fbfe75ce5c8b34acd2cf1ef831310a8a40c7bc179e047b39f`，附带 `SHA256SUMS`；RPM/AppImage/AUR/arm64 尚未提供。
 
 ### Changed
 
@@ -57,5 +57,5 @@
 
 - 仅只读设备枚举；不包含任何设备写入、固件升级或恢复出厂功能。
 - 首次正式安装包已在本机完成 `apt install` 与 GUI 启动验收；`.rpm`、AppImage、pacman/AUR 与 arm64 尚未验证。
-- `v0.1.0` 标签在首次构建 draft 后因安全加固被重指到 `9134b83`；2026-12-27 又因测试夹具误用真实设备序列号而用 `git filter-repo` 重写历史（`9134b83→5300b5d`）、强推 `main` 与标签，并由 CI 重建、重新发布 release 资产。加固前的 `a59bf7b2…` 与重写前的 `6bd65e97…` 均已作废。
+- `v0.1.0` 标签在首次构建 draft 后因安全加固被重指到 `9134b83`；2026-12-27 又因测试夹具误用真实设备序列号而用 `git filter-repo` 重写历史（`9134b83→5300b5d`）、强推 `main` 与标签，并由 CI 重建、重新发布 release 资产。加固前的 `a59bf7b2…` 与重写前的 `6bd65e97…` 均已作废。当晚仓库又被删除重建两次（先为清除真实序列号历史，再为把内部设计文档 `docs/` 移出仓库并清理历史），最终 `main` = `fc41dfa`（15 个提交）、标签 `v0.1.0` 指向同一提交；此前所有旧摘要（`a59bf7b2…`、`6bd65e97…`、`21705e16…`）作废，请以 release 页的 `SHA256SUMS` 为准。
 - 若曾安装加固前的草稿包，升级后请重新插拔设备或重启，否则 udev 会保留旧的持久 `uaccess` 标记（详见维护者本地的 `docs/HANDOFF.md` 2.1 节，不随仓库发布）。
