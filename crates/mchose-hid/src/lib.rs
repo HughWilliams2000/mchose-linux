@@ -261,9 +261,13 @@ mod tests {
         }
     }
 
+    /// Synthetic `HID_UNIQ` for the redaction tests. Everything in this file is
+    /// public, so it must never be a real device serial.
+    const SYNTHETIC_SERIAL: &str = "0123456789ABCDEF0123456789ABCDEF";
+
     #[test]
     fn redacts_device_serial() {
-        let device = sample_device(Some("0123456789ABCDEF0123456789ABCDEF"));
+        let device = sample_device(Some(SYNTHETIC_SERIAL));
         let redacted = device.redacted();
 
         assert_eq!(redacted.uniq.as_deref(), Some(REDACTED_UNIQ));
@@ -272,16 +276,16 @@ mod tests {
         assert_eq!(redacted.report_descriptor_len, device.report_descriptor_len);
         assert_eq!(redacted.is_mchose, device.is_mchose);
         // The original value must survive for callers that opt in.
-        assert_eq!(device.uniq.as_deref(), Some("0123456789ABCDEF0123456789ABCDEF"));
+        assert_eq!(device.uniq.as_deref(), Some(SYNTHETIC_SERIAL));
     }
 
     #[test]
     fn redacted_serial_is_not_serialized() {
-        let device = sample_device(Some("0123456789ABCDEF0123456789ABCDEF"));
+        let device = sample_device(Some(SYNTHETIC_SERIAL));
         let json = serde_json::to_string(&device.redacted()).unwrap();
 
         assert!(json.contains(REDACTED_UNIQ), "{json}");
-        assert!(!json.contains("012345670CD0"), "{json}");
+        assert!(!json.contains(&SYNTHETIC_SERIAL[..16]), "{json}");
     }
 
     #[test]
