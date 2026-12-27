@@ -19,8 +19,10 @@ if ! cargo tauri --version >/dev/null 2>&1; then
     exit 1
 fi
 
-BUNDLES="${BUNDLES:-deb,rpm,appimage,pacman}"
+# The first release is the x86_64 .deb only. Override BUNDLES to try the other
+# bundlers locally, e.g. BUNDLES=deb,rpm scripts/build-packages.sh
+BUNDLES="${BUNDLES:-deb}"
 cargo tauri build --bundles "$BUNDLES"
 
 printf '\nArtifacts are under target/release/bundle/.\n'
-printf 'Expected directories: deb/, rpm/, appimage/, pacman/\n'
+printf 'Built bundle targets: %s\n' "$BUNDLES"

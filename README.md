@@ -120,7 +120,7 @@ cargo test --workspace
 # 当前优先：仅构建 x86_64 .deb
 cargo tauri build --bundles deb
 
-# 生成本地 Linux 包（deb / rpm / AppImage / pacman）
+# 生成本地 Linux 包（默认只构建 deb；BUNDLES=deb,rpm 可指定其他打包器）
 scripts/build-packages.sh
 ```
 

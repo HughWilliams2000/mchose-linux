@@ -19,12 +19,12 @@ jobs:
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
+      # First release only ships the x86_64 .deb. rpm, AppImage, pacman/AUR and
+      # arm64 are added back once they have been validated on real systems.
       matrix:
         include:
           - runner: ubuntu-22.04
             arch: amd64
-          - runner: ubuntu-22.04-arm
-            arch: arm64
 
     steps:
       - name: Checkout
@@ -76,7 +76,7 @@ jobs:
         run: cargo install tauri-cli --version "${TAURI_CLI_VERSION}" --locked
 
       - name: Build packages
-        run: cargo tauri build --bundles deb,rpm,appimage,pacman
+        run: cargo tauri build --bundles deb
 
       - name: Collect artifacts
         shell: bash
@@ -84,16 +84,10 @@ jobs:
           set -euo pipefail
           mkdir -p "dist/${{ matrix.arch }}"
           shopt -s nullglob
-          for directory in \
-            target/release/bundle/deb \
-            target/release/bundle/rpm \
-            target/release/bundle/appimage \
-            target/release/bundle/pacman
-          do
+          for directory in target/release/bundle/deb; do
             if [ -d "$directory" ]; then
               find "$directory" -maxdepth 2 -type f \
-                \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \
-                   -o -name '*.pkg.tar.zst' -o -name '*.tar.gz' \) \
+                \( -name '*.deb' \) \
                 -exec cp -v {} "dist/${{ matrix.arch }}/" \;
             fi
           done

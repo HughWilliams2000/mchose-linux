@@ -25,7 +25,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "rpm", "appimage", "pacman"],
+    "targets": ["deb"],
     "category": "Utility",
     "shortDescription": "Unofficial MCHOSE configuration suite for Linux",
     "longDescription": "A native Linux configuration suite for MCHOSE keyboards, mice, and other devices. It talks to HID configuration collections directly through hidraw and keeps the standard keyboard and mouse interfaces under the Linux kernel.",
