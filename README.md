@@ -137,6 +137,8 @@ sudo udevadm trigger --subsystem-match=hidraw
 # 重新插拔键盘或接收器
 ```
 
+如果更新规则后 `getfacl /dev/hidraw*` 仍显示键盘/鼠标节点带 `user:<you>:rw-`，说明 udev 数据库里还留着旧规则写下的持久 `uaccess` 标记，重新插拔设备或重启即可清掉（细节见 [`HANDOFF.md`](HANDOFF.md) 2.1 节）。
+
 ## Linux-only 协议取证
 
 本项目不需要 Windows 抓包。请在自己装有 Chrome 的 Debian 13 主机上：
