@@ -1,0 +1,10 @@
+# MCHOSE Linux — grant the active desktop session access to MCHOSE HID
+# configuration nodes. The standard keyboard/mouse/consumer interfaces remain
+# under the Linux kernel HID drivers.
+#
+# Packaging installs this file as /usr/lib/udev/rules.d/70-mchose.rules.
+# For manual development copies, use /etc/udev/rules.d/70-mchose.rules and run:
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger --subsystem-match=hidraw
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3837", ATTRS{idProduct}=="2020", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3837", ATTRS{idProduct}=="3033", TAG+="uaccess"

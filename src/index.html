@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>MCHOSE Linux</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">M</div>
+          <div class="brand-copy">
+            <strong>MCHOSE Linux</strong>
+            <span>非官方社区项目</span>
+          </div>
+        </div>
+
+        <nav class="nav" aria-label="主导航">
+          <button class="nav-item active" type="button" data-page="device" aria-current="page">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v10a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 15.5v-10Zm2.5-.5a.5.5 0 0 0-.5.5v2.5h12V5.5a.5.5 0 0 0-.5-.5h-11Zm-.5 5v2h3v-2H6Zm5 0v2h3v-2h-3Zm5 0v2h3v-2h-3Zm-10 4v2h5v-2H6Zm7 0v2h5v-2h-5Z"/></svg>
+            </span>
+            设备
+          </button>
+          <button class="nav-item" type="button" data-page="keys">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-5.5v2H16v2H8v-2h2.5v-2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 2v9h14V5H5Zm2 2h2v2H7V7Zm3 0h2v2h-2V7Zm3 0h2v2h-2V7Zm3 0h2v2h-2V7ZM8 10h2v2H8v-2Zm3 0h6v2h-6v-2Z"/></svg>
+            </span>
+            按键
+          </button>
+          <button class="nav-item" type="button" data-page="lighting">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-4 12.74V16a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-1.26A7 7 0 0 0 12 2Zm-2 18h4v1a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-1Z"/></svg>
+            </span>
+            灯效
+          </button>
+          <button class="nav-item" type="button" data-page="performance">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M13 2 4.5 13.25A1 1 0 0 0 5.3 14.9H10l-1 7.1 8.5-11.25a1 1 0 0 0-.8-1.65H12l1-7.1Z"/></svg>
+            </span>
+            性能
+          </button>
+          <button class="nav-item" type="button" data-page="macros">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M7 3v3H4v10h3v3h3v-3h4v3h3v-3h3V6h-3V3h-3v3h-4V3H7Zm0 5h10v7H7V8Zm2 2h2v3H9v-3Zm4 0h2v3h-2v-3Z"/></svg>
+            </span>
+            宏与快捷指令
+          </button>
+          <button class="nav-item" type="button" data-page="profiles">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 4h16v4H4V4Zm0 6h16v4H4v-4Zm0 6h16v4H4v-4Z"/></svg>
+            </span>
+            配置
+          </button>
+          <button class="nav-item" type="button" data-page="settings">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M10.9 2h2.2l.4 2.6a7.2 7.2 0 0 1 1.6.9l2.4-1.1 1.1 1.9-1.9 1.8c.2.5.4 1.1.4 1.7v.4c0 .6-.1 1.2-.4 1.7l1.9 1.8-1.1 1.9-2.4-1.1c-.5.4-1 .7-1.6.9L13.1 22h-2.2l-.4-2.6c-.6-.2-1.1-.5-1.6-.9l-2.4 1.1-1.1-1.9 1.9-1.8c-.2-.5-.3-1.1-.3-1.7v-.4c0-.6.1-1.2.3-1.7L5.4 9.4l1.1-1.9 2.4 1.1c.5-.4 1-.7 1.6-.9L10.9 2Zm1.1 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>
+            </span>
+            设置
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <span>v0.1.0 · 开发骨架</span>
+          <span>GPL-3.0-or-later</span>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">LINUX CONFIGURATION SUITE</p>
+            <h1 id="page-title">设备</h1>
+          </div>
+          <div class="topbar-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>只读枚举</span>
+          </div>
+        </header>
+
+        <section class="page active" id="page-device" data-title="设备">
+          <div class="hero">
+            <div class="hero-copy">
+              <span class="hero-kicker">MCHOSE LINUX</span>
+              <h2>先识别，再配置。</h2>
+              <p>
+                这是一个社区驱动的 Linux 配置工具。标准键盘、鼠标和媒体键继续由 Linux
+                内核处理；本应用只接触 HID 配置集合。当前版本只做设备枚举，不发送任何 HID 报文。
+              </p>
+              <div class="chip-row">
+                <span class="chip">USB 3837:2020</span>
+                <span class="chip">2.4G 3837:3033</span>
+                <span class="chip chip-accent">安全只读</span>
+              </div>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+              <div class="key-grid">
+                <span></span><span></span><span class="hot"></span>
+                <span></span><span class="hot"></span><span></span>
+                <span class="hot"></span><span></span><span></span>
+              </div>
+              <div class="hero-caption">hidraw inventory</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <p class="panel-kicker">01 / INVENTORY</p>
+                <h2>hidraw 节点</h2>
+              </div>
+              <button class="button" id="refresh-devices" type="button">
+                <span class="button-icon" aria-hidden="true">↻</span>
+                刷新设备
+              </button>
+            </div>
+            <div class="alert hidden" id="device-error" role="alert"></div>
+            <div class="summary-row" id="device-summary" aria-live="polite"></div>
+            <div class="device-grid" id="device-list">
+              <div class="empty-state">
+                <div class="empty-orb"></div>
+                <strong>正在读取设备列表</strong>
+                <span>通过 sysfs 只读枚举 /sys/class/hidraw</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="split-grid">
+            <div class="panel compact">
+              <p class="panel-kicker">02 / NEXT STEP</p>
+              <h2>接入网页版原型</h2>
+              <p class="muted">
+                在协议证据阶段，我们使用 Debian 13 上的 Chrome 官方 WebHID 页面和
+                <code>usbmon</code> 抓包。准备好设备后，先从官方网页读取一次状态，再按功能逐项测试。
+              </p>
+              <ol class="steps">
+                <li>安装仓库里的 <code>udev/70-mchose.rules</code> 并重新插拔设备。</li>
+                <li>打开官方 WebHID 页面，在 DevTools 中加载 <code>tools/webhid-logger.js</code>。</li>
+                <li>只改一个选项，保存日志，再重复读取确认。</li>
+              </ol>
+            </div>
+            <div class="panel compact">
+              <p class="panel-kicker">03 / SAFETY</p>
+              <h2>写入开关尚未打开</h2>
+              <p class="muted">
+                在协议命令得到实机回读证据之前，应用不会开放按键、灯效或性能写入。
+                不包含固件升级、恢复出厂或任何未经验证的命令。
+              </p>
+              <div class="safety-list">
+                <span><i></i>不接管标准 HID 接口</span>
+                <span><i></i>不卸载内核驱动</span>
+                <span><i></i>不直接访问 OTA 通道</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="page" id="page-keys" data-title="按键">
+          <div class="placeholder">
+            <div class="placeholder-icon" aria-hidden="true">⌨</div>
+            <p class="panel-kicker">MILESTONE M3</p>
+            <h2>按键与层</h2>
+            <p>99 键布局、默认层 / Fn 层、改键、旋钮，以及 SOCD / MT / TGL / CB 会在协议取证完成后接入。</p>
+            <span class="pill">尚未开放</span>
+          </div>
+        </section>
+
+        <section class="page" id="page-lighting" data-title="灯效">
+          <div class="placeholder">
+            <div class="placeholder-icon" aria-hidden="true">✦</div>
+            <p class="panel-kicker">MILESTONE M2 / M4</p>
+            <h2>灯效与逐键灯</h2>
+            <p>灯效模式、亮度、速度、颜色、逐键自定义、氛围灯、GIF 灯效和音乐律动会按证据逐项解锁。</p>
+            <span class="pill">尚未开放</span>
+          </div>
+        </section>
+
+        <section class="page" id="page-performance" data-title="性能">
+          <div class="placeholder">
+            <div class="placeholder-icon" aria-hidden="true">ϟ</div>
+            <p class="panel-kicker">MILESTONE M2</p>
+            <h2>性能与系统</h2>
+            <p>回报率、休眠、Win 键锁定和 Windows / macOS 模式将依据固件能力显示，不会静默映射未知档位。</p>
+            <span class="pill">尚未开放</span>
+          </div>
+        </section>
+
+        <section class="page" id="page-macros" data-title="宏与快捷指令">
+          <div class="placeholder">
+            <div class="placeholder-icon" aria-hidden="true">⌁</div>
+            <p class="panel-kicker">MILESTONE M3</p>
+            <h2>宏与快捷指令</h2>
+            <p>节点式录制、编辑、执行方式与板载命令槽。Wayland 会话下的按键录制限制会在实现时明确标注。</p>
+            <span class="pill">尚未开放</span>
+          </div>
+        </section>
+
+        <section class="page" id="page-profiles" data-title="配置">
+          <div class="placeholder">
+            <div class="placeholder-icon" aria-hidden="true">▤</div>
+            <p class="panel-kicker">MILESTONE M4</p>
+            <h2>板载配置</h2>
+            <p>配置槽读取/切换、整机备份、本地导入导出与恢复默认。所有写入都会回读确认，并在必要时先备份。</p>
+            <span class="pill">尚未开放</span>
+          </div>
+        </section>
+
+        <section class="page" id="page-settings" data-title="设置">
+          <div class="placeholder">
+            <div class="placeholder-icon" aria-hidden="true">⚙</div>
+            <p class="panel-kicker">MILESTONE M5</p>
+            <h2>设置与诊断</h2>
+            <p>语言、日志脱敏、权限检查、USB / 2.4G 链路诊断和非官方项目说明。</p>
+            <span class="pill">尚未开放</span>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

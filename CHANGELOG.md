@@ -1,0 +1,22 @@
+# Changelog
+
+本项目遵循 [Keep a Changelog](https://keepachangelog.com/) 和 SemVer 的基本约定。
+
+## [Unreleased]
+
+### Added
+
+- MCHOSE Linux 项目骨架、项目规划、技术调研基线、Linux WebHID 取证指南和发布文档；
+- Tauri 2 桌面壳与静态 Web UI 骨架；
+- `mchose list [--json]`：只读枚举 Linux hidraw 节点；
+- udev `uaccess` 规则、安装脚本、CI 与 Linux 打包工作流；
+- `tools/webhid-logger.js`、`tools/usbmon-capture.sh` 和 `tools/check-env.sh`。
+
+### Security
+
+- 当前不提供任何设备写入命令、固件升级或恢复出厂功能。
+- 不接管标准键盘、鼠标或 Consumer Control 接口。
+
+## [0.1.0] - 2026-12-27
+
+初始开发骨架，未发布为正式安装包。

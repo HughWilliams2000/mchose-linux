@@ -1,0 +1,81 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "mchose-linux",
+  "identifier": "io.github.mchose-linux",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "MCHOSE Linux",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 960,
+        "minHeight": 620,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "rpm", "appimage", "pacman"],
+    "category": "Utility",
+    "shortDescription": "Unofficial MCHOSE configuration suite for Linux",
+    "longDescription": "A native Linux configuration suite for MCHOSE keyboards, mice, and other devices. It talks to HID configuration collections directly through hidraw and keeps the standard keyboard and mouse interfaces under the Linux kernel.",
+    "publisher": "MCHOSE Linux contributors",
+    "copyright": "Copyright (c) 2026 MCHOSE Linux contributors",
+    "license": "GPL-3.0-or-later",
+    "licenseFile": "../LICENSE",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ],
+    "linux": {
+      "deb": {
+        "postInstallScript": "scripts/postinstall.sh",
+        "desktopTemplate": "linux/mchose-linux.desktop.hbs",
+        "files": {
+          "/usr/lib/udev/rules.d/70-mchose.rules": "../udev/70-mchose.rules"
+        }
+      },
+      "rpm": {
+        "depends": ["webkit2gtk4.1", "gtk3", "libsoup3"],
+        "release": "1",
+        "postInstallScript": "scripts/postinstall.sh",
+        "desktopTemplate": "linux/mchose-linux.desktop.hbs",
+        "files": {
+          "/usr/lib/udev/rules.d/70-mchose.rules": "../udev/70-mchose.rules"
+        }
+      },
+      "pacman": {
+        "pkgname": "mchose-linux-bin",
+        "depends": [
+          "cairo",
+          "desktop-file-utils",
+          "gdk-pixbuf2",
+          "glib2",
+          "hicolor-icon-theme",
+          "libsoup3",
+          "pango"
+        ],
+        "install": "scripts/arch-install.sh",
+        "desktopTemplate": "linux/mchose-linux.desktop.hbs",
+        "files": {
+          "/usr/lib/udev/rules.d/70-mchose.rules": "../udev/70-mchose.rules"
+        }
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    }
+  }
+}
