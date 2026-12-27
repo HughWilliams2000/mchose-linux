@@ -47,4 +47,5 @@
 ### Notes
 
 - 仅只读设备枚举；不包含任何设备写入、固件升级或恢复出厂功能。
-- 首次正式安装包仍待本机 `apt install` 验收；`.rpm`、AppImage、pacman/AUR 与 arm64 尚未验证。
+- 首次正式安装包已在本机完成 `apt install` 与 GUI 启动验收；`.rpm`、AppImage、pacman/AUR 与 arm64 尚未验证。
+- `v0.1.0` 标签在生产 draft release 后因安全加固被重指到 `9134b83`，draft 资产已由 CI 重新构建；加固前的旧 `.deb`（`a59bf7b2…`）已作废。
