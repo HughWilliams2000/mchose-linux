@@ -21,7 +21,7 @@
 
 ### Fixed
 
-- 序列号脱敏单元测试不再把真实设备序列号当夹具，改用合成值 `SYNTHETIC_SERIAL`（真实值仍留在 `v0.1.0` 之前的 git 历史里，见 `HANDOFF.md` 2.1 节第 7 条）。
+- 序列号脱敏单元测试不再把真实设备序列号当夹具，改用合成值 `SYNTHETIC_SERIAL`；随后用 `git filter-repo` 重写了全部历史，公开仓库中已检索不到真实序列号（细节见 `HANDOFF.md` 2.1 节第 7 条）。
 
 ## [0.1.0] - 2026-12-27
 
@@ -29,7 +29,7 @@
 
 ### Added
 
-- 首个发布（2026-12-27）：仅 `mchose-linux_0.1.0_amd64.deb`（x86_64，由 GitHub Actions 在 Ubuntu 22.04 上构建），`sha256:6bd65e97ab3af3ab8ad5b90e0aa59d8c9932b7c738ecf17c912a874137ae35ce`，附带 `SHA256SUMS`；RPM/AppImage/AUR/arm64 尚未提供。
+- 首个发布（2026-12-27）：仅 `mchose-linux_0.1.0_amd64.deb`（x86_64，由 GitHub Actions 在 Ubuntu 22.04 上构建），当前资产 `sha256:21705e16e0ab832316ddd1f58de24c5304093a23515afdde6cfc17392269a748`，附带 `SHA256SUMS`；RPM/AppImage/AUR/arm64 尚未提供。
 
 ### Changed
 
@@ -52,5 +52,5 @@
 
 - 仅只读设备枚举；不包含任何设备写入、固件升级或恢复出厂功能。
 - 首次正式安装包已在本机完成 `apt install` 与 GUI 启动验收；`.rpm`、AppImage、pacman/AUR 与 arm64 尚未验证。
-- `v0.1.0` 标签在首次构建 draft 后因安全加固被重指到 `9134b83`，资产由 CI 重新构建后才发布；加固前的旧 `.deb`（`a59bf7b2…`）已作废。
+- `v0.1.0` 标签在首次构建 draft 后因安全加固被重指到 `9134b83`；2026-12-27 又因测试夹具误用真实设备序列号而用 `git filter-repo` 重写历史（`9134b83→5300b5d`）、强推 `main` 与标签，并由 CI 重建、重新发布 release 资产。加固前的 `a59bf7b2…` 与重写前的 `6bd65e97…` 均已作废。
 - 若曾安装加固前的草稿包，升级后请重新插拔设备或重启，否则 udev 会保留旧的持久 `uaccess` 标记（详见 `HANDOFF.md` 2.1 节）。
