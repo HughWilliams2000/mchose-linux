@@ -27,7 +27,7 @@ mchoseHid.mark("after lighting brightness 50");
 mchoseHid.save();
 ```
 
-详细步骤见 [`docs/03-linux-webhid-guide.md`](../docs/03-linux-webhid-guide.md)。
+详细步骤见维护者本地的 `docs/03-linux-webhid-guide.md`（不随仓库发布）。
 
 ## `usbmon-capture.sh`
 

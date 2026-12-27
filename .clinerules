@@ -2,12 +2,15 @@
 
 ## Start here
 
-Read `HANDOFF.md` first, then `.clinerules`, `docs/00-project-plan.md`, `docs/03-linux-webhid-guide.md`, and `docs/04-git-and-release.md`. Check `git status` and the current files before editing.
+Read `docs/HANDOFF.md` first, then `.clinerules`, `docs/00-project-plan.md`, `docs/03-linux-webhid-guide.md`, and `docs/04-git-and-release.md`. Check `git status` and the current files before editing.
+
+The whole `docs/` tree (including `docs/HANDOFF.md`) is maintainer-local: it is listed in `.gitignore` and must never be committed, linked from tracked files, or pushed.
 
 ## Confirmed constraints
 
 - Project/repo: MCHOSE Linux / `HughWilliams2000/mchose-linux`.
 - License: GPL-3.0-or-later. Do not change it without an explicit request.
+- Keep the unofficial/no-affiliation statement prominent (`README.md` top callout + `NOTICE.md`). Never imply official status and never add vendor logos, vendor assets, installers, or vendor code.
 - UI: Tauri 2 + Rust core + static HTML/CSS/JS. The UI must implement the same functionality and operation effects as the Windows M HUB; visual details may be adapted for Linux, but behavior must not be reduced.
 - Do not reuse the K99 V2 GTK UI code directly; it is a reference. Keep the GPL-3.0 license and attribution if GPL code is ever reused.
 - Protocol investigation is Linux-only: Chrome official WebHID + `usbmon`. Do not require Windows, USBPcap, or the Windows M HUB client.

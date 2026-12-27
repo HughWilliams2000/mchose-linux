@@ -1,6 +1,10 @@
 # Local vendor reference material. Do not publish vendor binaries, installers, or
-# extracted application files. Research conclusions live in docs/ instead.
+# extracted application files. Research conclusions live in the local docs/ tree.
 /reference/
+
+# Maintainer-local design/planning docs (project plan, capture plan, release
+# notes, handoff notes). Never tracked, never pushed, never linked publicly.
+/docs/
 
 # Rust / Tauri build output
 /target/

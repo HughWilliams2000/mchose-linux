@@ -102,5 +102,6 @@ cat <<'EOF'
    sudo udevadm trigger --subsystem-match=hidraw
 2. Open the official WebHID page in Chrome:
    https://www.mchose.com.cn/#/connectDevice
-3. Follow docs/03-linux-webhid-guide.md and paste tools/webhid-logger.js in DevTools.
+3. Follow the maintainer-local docs/03-linux-webhid-guide.md (not tracked) and
+   paste tools/webhid-logger.js in DevTools.
 EOF

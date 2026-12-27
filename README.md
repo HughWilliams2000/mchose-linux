@@ -1,5 +1,8 @@
 # MCHOSE Linux
 
+> [!IMPORTANT]
+> **非官方社区项目，与 MCHOSE（迈从）官方无关。** 本项目由社区独立维护，与 MCHOSE（迈从）及其关联公司**没有任何隶属、赞助、授权或背书关系**，也不是官方软件。项目不包含、也不使用官方固件、官方客户端代码、官方安装包或官方素材。`MCHOSE`、`M HUB` 等名称与标识归其权利人所有，本项目仅在说明兼容设备时以指明来源的方式提及。详见 [NOTICE.md](NOTICE.md)。
+
 面向 Linux 的 MCHOSE 外设配置工具（非官方社区项目）。目标是让 MCHOSE 键盘/鼠标在 Linux 本地即可配置，不依赖 Windows、Wine、Electron 或浏览器 WebHID；标准键盘、鼠标和媒体键始终由 Linux 内核处理。
 
 首个完整验证设备是 **K99 V3**，其他型号按协议族逐步扩展。
@@ -33,15 +36,12 @@ sudo apt install ./mchose-linux_0.1.0_amd64.deb
 
 ## 文档
 
-- 规划与基线：[项目规划](docs/00-project-plan.md)、[K99 V3 设备基线](docs/01-technical-baseline.md)
-- 协议取证（Linux-only，Chrome WebHID + usbmon）：[取证与验收计划](docs/02-protocol-capture-plan.md)、[Debian 13 + Chrome WebHID 指南](docs/03-linux-webhid-guide.md)
-- 构建与发布：[Git 与发布流程](docs/04-git-and-release.md)，开发环境依赖与构建命令也在这里
-- 开发交接与实测记录：[HANDOFF.md](HANDOFF.md)
-- 参与开发：[CONTRIBUTING.md](CONTRIBUTING.md)；安全问题：[SECURITY.md](SECURITY.md)
+- 参与开发：[CONTRIBUTING.md](CONTRIBUTING.md)；安全问题：[SECURITY.md](SECURITY.md)；许可与商标说明：[NOTICE.md](NOTICE.md)；变更记录：[CHANGELOG.md](CHANGELOG.md)
+- 项目规划、协议取证计划、构建与发布流程、开发交接记录由维护者本地保存，**不随本仓库发布**。
 
 ## 免责声明
 
-MCHOSE、M HUB 等名称和标识归其权利人所有。本项目是社区开发的开源项目，**与迈从（MCHOSE）没有隶属、赞助或授权关系**。项目目标是与 Windows 版 M HUB 功能对齐，但不承诺逐像素复刻，也不保证未公开协议在厂商更新后保持不变。使用前请自行备份配置并评估风险。
+MCHOSE、M HUB 等名称和标识归其权利人所有；本项目仅在描述兼容设备时以指明来源的方式提及这些名称，不使用官方 Logo、官方素材或官方代码。本项目是社区独立开发的开源项目，**与迈从（MCHOSE）没有隶属、赞助、授权或背书关系**，也不是官方软件。项目目标是与 Windows 版 M HUB 功能对齐，但不承诺逐像素复刻，也不保证未公开协议在厂商更新后保持不变。当前版本不提供任何设备写入、固件升级或恢复出厂功能。使用前请自行备份配置并评估风险。完整声明见 [NOTICE.md](NOTICE.md)。
 
 ## 许可证
 
