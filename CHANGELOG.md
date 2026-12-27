@@ -21,4 +21,18 @@
 
 ## [0.1.0] - 2026-12-27
 
-初始开发骨架，未发布为正式安装包。
+初始开发骨架。
+
+### Added
+
+- 首个 draft 发布：仅 `mchose-linux_0.1.0_amd64.deb`（x86_64，由 GitHub Actions 在 Ubuntu 22.04 上构建），附带 `SHA256SUMS`。
+
+### Changed
+
+- 发布流水线收窄为单个 `ubuntu-22.04`（amd64）任务、只构建 `.deb`；`bundle.targets` 同步改为 `deb`；
+- `actions/checkout` 升级到 v6，以支持 SHA-256 对象格式的仓库。
+
+### Notes
+
+- 仅只读设备枚举；不包含任何设备写入、固件升级或恢复出厂功能。
+- 首次正式安装包仍待本机 `apt install` 验收；`.rpm`、AppImage、pacman/AUR 与 arm64 尚未验证。
