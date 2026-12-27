@@ -19,11 +19,11 @@
 | 许可证 | GPL-3.0-or-later |
 | 设备枚举 | `mchose list [--json] [--full]`，只读 sysfs，不打开 `/dev/hidraw`；默认隐藏设备序列号 |
 | 配置写入 | 尚未开放 |
-| Linux 安装包 | 已配置 CI，尚未发布首个候选版本 |
+| Linux 安装包 | 已发布 [`v0.1.0`](https://github.com/HughWilliams2000/mchose-linux/releases/tag/v0.1.0)（x86_64 `.deb`；RPM/AppImage/AUR/arm64 尚未提供） |
 
 > **当前优先级**：先在当前 Debian 13 主机上完成 **x86_64 `.deb`** 的构建、安装、启动与基础验证。RPM、arm64、AppImage、AUR 和其他发行版后续再推进；首版不提供预编译 Arch `.pkg.tar.zst`。
 
-## 安装（首个 Release 发布后）
+## 安装（当前仅提供 x86_64 `.deb`）
 
 ```bash
 # Debian / Ubuntu（x86_64 使用 amd64，arm64 使用 arm64）
@@ -42,7 +42,7 @@ cd mchose-linux-bin
 makepkg -si
 ```
 
-当前仓库还没有实际发布版本。安装包会包含 udev 规则和 post-install 脚本；首次安装后重新插拔设备即可。
+`v0.1.0` 已发布，目前只有 x86_64 `.deb`（从 [Releases](https://github.com/HughWilliams2000/mchose-linux/releases/tag/v0.1.0) 下载，并用同页的 `SHA256SUMS` 校验）。RPM、AppImage、AUR 与 arm64 包尚未发布，上面的对应命令暂时不可用。安装包会包含 udev 规则和 post-install 脚本；首次安装后重新插拔设备即可。
 
 ## 目标能力
 

@@ -25,7 +25,7 @@
 
 ### Added
 
-- 首个 draft 发布：仅 `mchose-linux_0.1.0_amd64.deb`（x86_64，由 GitHub Actions 在 Ubuntu 22.04 上构建），附带 `SHA256SUMS`。
+- 首个发布（2026-12-27）：仅 `mchose-linux_0.1.0_amd64.deb`（x86_64，由 GitHub Actions 在 Ubuntu 22.04 上构建），`sha256:6bd65e97ab3af3ab8ad5b90e0aa59d8c9932b7c738ecf17c912a874137ae35ce`，附带 `SHA256SUMS`；RPM/AppImage/AUR/arm64 尚未提供。
 
 ### Changed
 
@@ -48,5 +48,5 @@
 
 - 仅只读设备枚举；不包含任何设备写入、固件升级或恢复出厂功能。
 - 首次正式安装包已在本机完成 `apt install` 与 GUI 启动验收；`.rpm`、AppImage、pacman/AUR 与 arm64 尚未验证。
-- `v0.1.0` 标签在生产 draft release 后因安全加固被重指到 `9134b83`，draft 资产已由 CI 重新构建；加固前的旧 `.deb`（`a59bf7b2…`）已作废。
+- `v0.1.0` 标签在首次构建 draft 后因安全加固被重指到 `9134b83`，资产由 CI 重新构建后才发布；加固前的旧 `.deb`（`a59bf7b2…`）已作废。
 - 若曾安装加固前的草稿包，升级后请重新插拔设备或重启，否则 udev 会保留旧的持久 `uaccess` 标记（详见 `HANDOFF.md` 2.1 节）。
