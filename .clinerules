@@ -1,0 +1,63 @@
+# MCHOSE Linux — Cline project rules
+
+## Start here
+
+Read `HANDOFF.md` first, then `.clinerules`, `docs/00-project-plan.md`, `docs/03-linux-webhid-guide.md`, and `docs/04-git-and-release.md`. Check `git status` and the current files before editing.
+
+## Confirmed constraints
+
+- Project/repo: MCHOSE Linux / `HughWilliams2000/mchose-linux`.
+- License: GPL-3.0-or-later. Do not change it without an explicit request.
+- UI: Tauri 2 + Rust core + static HTML/CSS/JS. The UI must implement the same functionality and operation effects as the Windows M HUB; visual details may be adapted for Linux, but behavior must not be reduced.
+- Do not reuse the K99 V2 GTK UI code directly; it is a reference. Keep the GPL-3.0 license and attribution if GPL code is ever reused.
+- Protocol investigation is Linux-only: Chrome official WebHID + `usbmon`. Do not require Windows, USBPcap, or the Windows M HUB client.
+- `reference/` is local research material and must never be committed to Git. Never commit vendor installers, extracted `app.asar`, vendor web assets, images, or firmware.
+- Current priority: get the x86_64 `.deb` working on Debian 13 (build, install, launch, read-only device enumeration). RPM, arm64, AppImage, and AUR are later.
+- Do not provide prebuilt Arch `.pkg.tar.zst`; AUR/AppImage support comes later.
+- Firmware update / OTA is outside v1.0. Recovery/reset and OTA commands must not be sent while investigating.
+- All MCHOSE devices are a long-term goal, but only K99 V3 is being fully validated first.
+
+## Hardware safety
+
+- Never send an HID write command, firmware command, factory reset, or OTA command to solve an unknown problem.
+- A write feature is only allowed when the project has evidence of the A or B level defined in `docs/02-protocol-capture-plan.md`; stable UI writes require A-level evidence and readback/persistence tests.
+- Do not unbind or replace Linux kernel HID drivers. Do not take over normal keyboard, mouse, or consumer interfaces.
+- Read-only enumeration must stay read-only. Do not open `/dev/hidraw*` merely to identify devices.
+- udev uses `TAG+="uaccess"`, not `MODE="0666"`.
+- Do not claim a build or hardware feature is verified unless it was actually run. Distinguish verified, synthetic, and untested behavior.
+
+## Build and checks
+
+Run these from the repository root on Debian 13:
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Current priority build:
+
+```bash
+cargo tauri build --bundles deb
+```
+
+Expected artifact: `target/release/bundle/deb/mchose-linux_0.1.0_amd64.deb`.
+
+The current static UI requires no Node.js build step. Rust 1.92+ and Tauri CLI 2.13.1 are required. Tauri system libraries are listed in `README.md` and `docs/04-git-and-release.md`.
+
+Do not create a `v*` tag until the x86_64 `.deb` has been validated and the broader release matrix is ready. `release.yml` still contains future targets (RPM/AppImage/AUR/arm64).
+
+## Git and GitHub
+
+- `main` is the default branch. Use conventional commits such as `feat(k99v3): ...`.
+- `origin` is `git@github.com:HughWilliams2000/mchose-linux.git`. The GitHub repository still needs to be created by the user and pushed from the host; do not claim a push succeeded without evidence.
+- Local author identity is configured for the GitHub account. Do not change history or the license without explicit permission.
+- Do not commit `reference/`, `target/`, `captures/`, or package artifacts.
+
+## Working style
+
+- Inspect existing files before editing; prefer small, targeted changes.
+- Treat protocol claims as hypotheses unless backed by a source or a capture fixture. Record evidence levels.
+- Keep normal typing, media keys, and volume controls working through the Linux kernel.
+- If a request conflicts with these constraints, point it out before making a risky change.

@@ -12,7 +12,8 @@ version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 rust-version = "1.92"
-authors = ["MCHOSE Linux contributors"]
+authors = ["HughWilliams <150779251+HughWilliams2000@users.noreply.github.com>"]
+repository = "https://github.com/HughWilliams2000/mchose-linux"
 
 [workspace.dependencies]
 mchose-core = { path = "crates/mchose-core" }

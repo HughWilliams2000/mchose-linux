@@ -11,6 +11,8 @@
 - `mchose list [--json]`：只读枚举 Linux hidraw 节点；
 - udev `uaccess` 规则、安装脚本、CI 与 Linux 打包工作流；
 - `tools/webhid-logger.js`、`tools/usbmon-capture.sh` 和 `tools/check-env.sh`。
+- GitHub 仓库元数据、VSCode 任务、Cline 规则和开发者交接文档；
+- 首版优先级调整为 Debian 13 x86_64 `.deb`，并确认不提供预编译 Arch `.pkg.tar.zst`。
 
 ### Security
 

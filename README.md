@@ -2,7 +2,7 @@
 
 面向 Linux 的 MCHOSE 外设配置工具（非官方社区项目）。目标是在不依赖 Windows、Wine、Electron 或浏览器 WebHID 的前提下，提供接近 M HUB 的本地配置体验，并让标准键盘、鼠标和媒体键继续由 Linux 内核处理。
 
-项目名为 **MCHOSE Linux**，GitHub 仓库名计划为 `mchose-linux`。首个完整验证设备是 **K99 V3**；在平台和协议稳定后，再按协议族扩展到其他 MCHOSE 型号。
+项目名为 **MCHOSE Linux**，GitHub 仓库为 <https://github.com/HughWilliams2000/mchose-linux>（尚未完成首次推送）。首个完整验证设备是 **K99 V3**；在平台和协议稳定后，再按协议族扩展到其他 MCHOSE 型号。
 
 > 当前处于开发骨架阶段：仅实现只读的 Linux hidraw 枚举，尚未开放按键、灯效或性能写入。**请勿在验证完成前用本项目向设备发送未经验证的命令。**
 
@@ -10,15 +10,18 @@
 
 | 项目 | 状态 |
 | --- | --- |
-| 项目规划 | [v0.2 / 本轮调整稿](docs/00-project-plan.md) |
+| 项目规划 | [v0.3 / 已确认](docs/00-project-plan.md) |
 | 技术调研基线 | [K99 V3 首发设备基线](docs/01-technical-baseline.md) |
 | 协议取证 | [Linux-only 取证与验收计划](docs/02-protocol-capture-plan.md) |
 | 网页版测试 | [Debian 13 + Chrome WebHID 指南](docs/03-linux-webhid-guide.md) |
 | Git / 发布 | [Git 与发布流程](docs/04-git-and-release.md) |
+| 接手开发 | [VSCode / Cline 交接文档](HANDOFF.md) |
 | 许可证 | GPL-3.0-or-later |
 | 设备枚举 | `mchose list [--json]`，只读 sysfs，不打开 `/dev/hidraw` |
 | 配置写入 | 尚未开放 |
 | Linux 安装包 | 已配置 CI，尚未发布首个候选版本 |
+
+> **当前优先级**：先在当前 Debian 13 主机上完成 **x86_64 `.deb`** 的构建、安装、启动与基础验证。RPM、arm64、AppImage、AUR 和其他发行版后续再推进；首版不提供预编译 Arch `.pkg.tar.zst`。
 
 ## 安装（首个 Release 发布后）
 
@@ -62,6 +65,8 @@ makepkg -si
 
 固件升级不在 v1.0 中，必须先完成独立的协议、供电和恢复设计。
 
+UI 的功能、操作流程和结果以 Windows 版 M HUB 为基准；视觉可以按 Linux 桌面适配，但不做逐像素复刻。
+
 ## Linux 支持矩阵
 
 | 发行版 | 包 | 架构 |
@@ -75,9 +80,9 @@ makepkg -si
 - 构建基线固定为 Ubuntu 22.04 / glibc 2.35；
 - 不提供 32 位 x86 或 armv7；
 - `.deb`、`.rpm` 和 AppImage 的依赖模型不同，不会用同一个文件宣称适配所有发行版；
-- Arch 的标准分发方式是 AUR/PKGBUILD 或 AppImage；预编译 `.pkg.tar.zst` 是后续增强项。
+- 已确认不提供预编译 Arch `.pkg.tar.zst`；Arch 仍以 AUR/PKGBUILD 或 AppImage 为后续方向。
 
-发布包会在 GitHub Actions 中构建，目标包括 `.deb`、`.rpm`、AppImage 和 AUR 源包。当前仓库还没有实际发布版本。
+发布包会逐步在 GitHub Actions 中构建。当前先把 x86_64 `.deb` 跑通；`.rpm`、AppImage、AUR 源包和 arm64 是后续目标。当前仓库还没有实际发布版本。
 
 ## 开发环境
 
@@ -111,6 +116,9 @@ cargo tauri dev
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+
+# 当前优先：仅构建 x86_64 .deb
+cargo tauri build --bundles deb
 
 # 生成本地 Linux 包（deb / rpm / AppImage / pacman）
 scripts/build-packages.sh
@@ -154,7 +162,7 @@ tools/check-env.sh
 
 ## 免责声明
 
-MCHOSE、M HUB 等名称和标识归其权利人所有。本项目是社区开发的开源项目，**与迈从（MCHOSE）没有隶属、赞助或授权关系**，也不保证与官方客户端逐像素或逐 API 一致。使用前请自行备份配置，并确认风险。
+MCHOSE、M HUB 等名称和标识归其权利人所有。本项目是社区开发的开源项目，**与迈从（MCHOSE）没有隶属、赞助或授权关系**。项目目标是使功能与操作效果对齐 Windows 版 M HUB，但不承诺逐像素复刻，也不保证未公开 API 在厂商更新后保持不变。使用前请自行备份配置，并确认风险。
 
 ## 许可证
 

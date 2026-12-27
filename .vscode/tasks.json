@@ -1,0 +1,71 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "MCHOSE: environment check",
+      "type": "shell",
+      "command": "tools/check-env.sh",
+      "problemMatcher": []
+    },
+    {
+      "label": "MCHOSE: hidraw list",
+      "type": "shell",
+      "command": "cargo run -p mchose-cli -- list",
+      "problemMatcher": []
+    },
+    {
+      "label": "Rust: format check",
+      "type": "shell",
+      "command": "cargo fmt --all -- --check",
+      "problemMatcher": []
+    },
+    {
+      "label": "Rust: check",
+      "type": "shell",
+      "command": "cargo check --workspace",
+      "problemMatcher": "$rustc"
+    },
+    {
+      "label": "Rust: clippy",
+      "type": "shell",
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "problemMatcher": "$rustc"
+    },
+    {
+      "label": "Rust: test",
+      "type": "shell",
+      "command": "cargo test --workspace",
+      "group": "test",
+      "problemMatcher": "$rustc"
+    },
+    {
+      "label": "Tauri: dev",
+      "type": "shell",
+      "command": "cargo tauri dev",
+      "problemMatcher": "$rustc",
+      "isBackground": true
+    },
+    {
+      "label": "MCHOSE: build x86_64 deb",
+      "type": "shell",
+      "command": "cargo tauri build --bundles deb",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$rustc"
+    },
+    {
+      "label": "MCHOSE: build all packages (later)",
+      "type": "shell",
+      "command": "cargo tauri build --bundles deb,rpm,appimage,pacman",
+      "problemMatcher": "$rustc"
+    },
+    {
+      "label": "Git: status",
+      "type": "shell",
+      "command": "git status --short --branch",
+      "problemMatcher": []
+    }
+  ]
+}
