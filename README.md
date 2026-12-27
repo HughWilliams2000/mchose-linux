@@ -2,7 +2,7 @@
 
 面向 Linux 的 MCHOSE 外设配置工具（非官方社区项目）。目标是在不依赖 Windows、Wine、Electron 或浏览器 WebHID 的前提下，提供接近 M HUB 的本地配置体验，并让标准键盘、鼠标和媒体键继续由 Linux 内核处理。
 
-项目名为 **MCHOSE Linux**，GitHub 仓库为 <https://github.com/HughWilliams2000/mchose-linux>（尚未完成首次推送）。首个完整验证设备是 **K99 V3**；在平台和协议稳定后，再按协议族扩展到其他 MCHOSE 型号。
+项目名为 **MCHOSE Linux**，GitHub 仓库为 <https://github.com/HughWilliams2000/mchose-linux>。首个完整验证设备是 **K99 V3**；在平台和协议稳定后，再按协议族扩展到其他 MCHOSE 型号。
 
 > 当前处于开发骨架阶段：仅实现只读的 Linux hidraw 枚举，尚未开放按键、灯效或性能写入。**请勿在验证完成前用本项目向设备发送未经验证的命令。**
 
