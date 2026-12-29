@@ -35,7 +35,7 @@ sudo apt install ./mchose-linux_0.1.0_amd64.deb
 - `.deb` 目前只装桌面应用；`mchose` CLI 需从源码运行：
   - `cargo run -p mchose-cli -- list [--json] [--full]`（`--full` 才输出原始序列号）；
   - `cargo run -p mchose-cli -- probe --mock [--json]`：用合成设备验证 GLW 只读探测流程（真机只读探测尚未开启）；
-  - `cargo run -p mchose-cli -- replay <webhid-log.json> [--json]`：离线回放 `tools/webhid-logger.js` 的本地日志。
+  - `cargo run -p mchose-cli -- replay <webhid-log.json> [--json]`：离线回放 `tools/webhid-logger.js` 或 `tools/webhid-read-probe.js` 的本地日志。
 
 ## 文档
 

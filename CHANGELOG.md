@@ -18,9 +18,11 @@
 - `mchose probe --mock [--json]`：用合成设备跑通只读探测流程（真机只读探测未开启）；
 - `mchose replay <webhid-log.json> [--json]`：离线回放本地 WebHID 日志，重组 base/profile block 并解码电量；
 - `mchose list` 增加 usage 列并标注 `[GLW-CONFIG]`；桌面 UI 设备卡片显示 usage 与 GLW 标记。
+- `tools/webhid-read-probe.js`：Chrome 控制台只读探测脚本，只发送 GLW 读命令 `0x04`/`0x05`（56+8 分片），记录请求/回复并按 `mchose-webhid-log/1` 保存，可用 `mchose replay` 离线验证帧布局假设。
 
 ### Changed
 
+- `tools/usbmon-capture.sh` 在没有 `tshark` 时回退到 `dumpcap`；`tools/check-env.sh` 增加 dumpcap、wireshark 组、debugfs 挂载、usbmon 设备文件和 udev 规则内容检查。
 - `report_descriptor_len` 改为 sysfs `report_descriptor` 的实际字节数（此前读到的是 sysfs 页大小 4096）。
 - 设计/规划文档（`docs/`，含原根目录的 `HANDOFF.md`）改为维护者本地保存并加入 `.gitignore`，不再随仓库发布；README、CONTRIBUTING、`tools/` 中对应的公开链接已移除；
 - README 顶部增加显著的“非官方、与 MCHOSE（迈从）官方无关”声明，并说明不使用官方 Logo、官方素材或官方代码。

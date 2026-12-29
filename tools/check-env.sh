@@ -6,6 +6,9 @@
 # open /dev/hidraw* or change any device setting.
 set -u
 
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+repo_root="$(cd "$script_dir/.." && pwd)"
+
 section() {
     printf '\n== %s ==\n' "$1"
 }
@@ -75,16 +78,40 @@ section "udev rule"
 for rule in /etc/udev/rules.d/70-mchose.rules /usr/lib/udev/rules.d/70-mchose.rules; do
     if [ -r "$rule" ]; then
         printf 'found: %s\n' "$rule"
+        if [ -r "$repo_root/udev/70-mchose.rules" ] && cmp -s "$repo_root/udev/70-mchose.rules" "$rule"; then
+            printf '  matches udev/70-mchose.rules\n'
+        fi
     fi
 done
 
 section "Capture tooling"
-command -v tshark >/dev/null 2>&1 && tshark --version | head -1 || printf 'tshark not found\n'
-command -v wireshark >/dev/null 2>&1 && wireshark --version | head -1 || true
+if command -v tshark >/dev/null 2>&1; then
+    tshark --version | head -1
+else
+    printf 'tshark not found (optional; usbmon-capture.sh falls back to dumpcap)\n'
+fi
+if command -v dumpcap >/dev/null 2>&1; then
+    printf 'dumpcap: %s\n' "$(command -v dumpcap)"
+else
+    printf 'dumpcap not found\n'
+fi
+if command -v wireshark >/dev/null 2>&1; then
+    wireshark --version | head -1
+fi
+if id -nG 2>/dev/null | tr ' ' '\n' | grep -qx wireshark; then
+    printf 'user is in the wireshark group\n'
+else
+    printf 'user is not in the wireshark group\n'
+fi
+if command -v mountpoint >/dev/null 2>&1 && mountpoint -q /sys/kernel/debug; then
+    printf 'debugfs: mounted at /sys/kernel/debug\n'
+else
+    printf 'debugfs: not mounted (sudo mount -t debugfs none /sys/kernel/debug)\n'
+fi
 if [ -d /sys/kernel/debug/usb/usbmon ]; then
     printf 'usbmon debugfs path: present\n'
 else
-    printf 'usbmon debugfs path: not present (load usbmon and check debugfs)\n'
+    printf 'usbmon debugfs path: not present (run: sudo modprobe usbmon)\n'
 fi
 
 section "GitHub SSH (optional)"
@@ -104,4 +131,8 @@ cat <<'EOF'
    https://www.mchose.com.cn/#/connectDevice
 3. Follow the maintainer-local docs/03-linux-webhid-guide.md (not tracked) and
    paste tools/webhid-logger.js in DevTools.
+4. Read-only polling needs no root: save the log with mchoseHid.save() and
+   analyse it offline:
+   cargo run -p mchose-cli -- replay ~/Downloads/mchose-webhid-<stamp>.json
+   Only the optional usbmon cross-check needs sudo (tools/usbmon-capture.sh).
 EOF

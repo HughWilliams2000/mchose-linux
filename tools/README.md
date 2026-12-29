@@ -1,6 +1,6 @@
 # 开发与取证工具
 
-这些工具用于 Debian 13 上的本地开发，目标是不依赖 Windows。工具只做只读枚举或抓包，不发送 HID 配置报文。
+这些工具用于 Debian 13 上的本地开发，目标是不依赖 Windows。工具只做只读枚举或抓包。只有 `webhid-read-probe.js` 会主动发报文，而且只发送 GLW 只读命令 `0x04`/`0x05`；任何写、复位、固件或 OTA 命令都不在这些工具里。
 
 ## `check-env.sh`
 
@@ -29,6 +29,27 @@ mchoseHid.save();
 
 详细步骤见维护者本地的 `docs/03-linux-webhid-guide.md`（不随仓库发布）。
 
+## `webhid-read-probe.js`
+
+只读探测脚本，用来验证 GLW 帧布局假设。在官方 WebHID 页面（不要先点网页的“连接设备”）粘贴到 DevTools Console 后：
+
+```js
+await mchoseReadProbe.connect();   // 选择 0001:0000 集合
+await mchoseReadProbe.run();       // 只发送 0x04/0x05 各 56+8 字节
+mchoseReadProbe.save();            // 下载 mchose-webhid-probe-<时间>.json
+await mchoseReadProbe.close();
+```
+
+`connect()` 默认只列出 `0001:0000` 配置集合；如果选择框是空的，用 `await mchoseReadProbe.connect({ allCollections: true })` 手动挑键盘集合。
+
+它只发送 `0x04`（读基础块）和 `0x05`（读活动配置块）各两段请求（偏移 `0`/长度 `56` 与偏移 `56`/长度 `8`），优先用 `sendReport`，失败时回退 `sendFeatureReport`，并把结果写成与 `webhid-logger.js` 相同的 `mchose-webhid-log/1` 日志。保存后离线回放：
+
+```bash
+cargo run -p mchose-cli -- replay ~/Downloads/mchose-webhid-probe-*.json
+```
+
+如果四帧全部超时，说明帧布局/校验和假设不成立，先记录结果，再去抓包找官方实际发送的帧，不要改发其他命令。
+
 ## `usbmon-capture.sh`
 
 在另一个终端采集 USB 总线流量：
@@ -37,4 +58,14 @@ mchoseHid.save();
 sudo tools/usbmon-capture.sh
 ```
 
-脚本会寻找 `3837:2020` 或 `3837:3033` 所在的 USB 总线，并启动 `tshark`。停止后用 Wireshark 打开 `captures/*.pcapng`，与 WebHID 日志的时间标记对照。原始抓包不提交到仓库，解析后的 fixture 才提交。
+脚本会寻找 `3837:2020` 或 `3837:3033` 所在的 USB 总线，优先用 `tshark`，没有 `tshark` 时回退到 `dumpcap`（同样写入 pcapng）。停止后用 Wireshark 打开 `captures/*.pcapng`，与 WebHID 日志的时间标记对照。原始抓包不提交到仓库，解析后的 fixture 才提交。
+
+抓包前需要 root 加载 usbmon，并确认 debugfs 已挂载：
+
+```bash
+sudo mount -t debugfs none /sys/kernel/debug   # 已挂载时会提示 busy，可忽略
+sudo modprobe usbmon
+ls /sys/kernel/debug/usb/usbmon                # 需要有 0u..Nu 设备文件
+```
+
+读取 `/sys/kernel/debug/usb/usbmon` 需要 root，所以这个脚本本身也要用 `sudo` 运行。分析 pcapng 需要 `tshark`（`sudo apt install tshark`）或直接用 Wireshark 图形界面。

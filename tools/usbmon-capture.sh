@@ -17,8 +17,13 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-if ! command -v tshark >/dev/null 2>&1; then
-    printf 'tshark is required. Install it with:\n  sudo apt install tshark wireshark-common\n' >&2
+capture_tool=""
+if command -v tshark >/dev/null 2>&1; then
+    capture_tool="tshark"
+elif command -v dumpcap >/dev/null 2>&1; then
+    capture_tool="dumpcap"
+else
+    printf 'tshark or dumpcap is required. Install one with:\n  sudo apt install tshark wireshark-common\n' >&2
     exit 1
 fi
 
@@ -60,14 +65,18 @@ output="${1:-captures/mchose-usb-$(date -u +%Y%m%dT%H%M%SZ).pcapng}"
 output_dir="$(dirname "$output")"
 mkdir -p "$output_dir"
 
-printf 'Capturing bus %s to %s\n' "$busnum" "$output"
+printf 'Capturing with %s on bus %s to %s\n' "$capture_tool" "$busnum" "$output"
 printf 'Perform one UI action in Chrome, then press Ctrl+C to stop.\n'
 printf 'Remember to call mchoseHid.mark("...") around the same action.\n'
 printf 'Note: usbmon records the whole bus, so other USB devices on bus %s may\n' "$busnum"
 printf 'appear in the capture. Keep the file in captures/ (ignored by git), filter\n'
 printf 'it down to the MCHOSE device, and never attach raw captures publicly.\n\n'
 
-tshark -i "usbmon${busnum}" -w "$output"
+if [ "$capture_tool" = "tshark" ]; then
+    tshark -i "usbmon${busnum}" -w "$output"
+else
+    dumpcap -i "usbmon${busnum}" -w "$output" -q
+fi
 
 if [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER}" != "root" ]; then
     chown "${SUDO_USER}:" "$output" 2>/dev/null || true
