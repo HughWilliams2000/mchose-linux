@@ -13,4 +13,5 @@ path = "src/main.rs"
 
 [dependencies]
 mchose-core.workspace = true
+mchose-protocol.workspace = true
 serde_json.workspace = true

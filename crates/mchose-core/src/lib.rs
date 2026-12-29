@@ -4,11 +4,15 @@
 //!
 //! Protocol-specific device families will live behind dedicated modules. For
 //! now this crate exposes the safe, read-only device inventory that both
-//! frontends can use while protocol support is being built.
+//! frontends can use, plus the read-only GLW probe in [`probe`].
+
+pub mod probe;
 
 pub use mchose_hid::{
-    enumerate_devices, enumerate_public_devices, HidrawDevice, MCHOSE_VENDOR_ID, REDACTED_UNIQ,
+    enumerate_devices, enumerate_public_devices, select_glw_config_node, HidrawDevice,
+    MCHOSE_VENDOR_ID, REDACTED_UNIQ,
 };
+pub use mchose_protocol::glw::{BatteryStatus, BLOCK_LEN as PROFILE_BLOCK_LEN};
 
 /// Human-facing application name.
 pub const APP_NAME: &str = "MCHOSE Linux";
