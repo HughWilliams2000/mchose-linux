@@ -12,7 +12,20 @@ function hexId(value) {
   return value.toString(16).padStart(4, "0");
 }
 
+function usageLabel(device) {
+  if (device.usage_page === null || device.usage_page === undefined) return null;
+  if (device.usage === null || device.usage === undefined) return null;
+  return `${hexId(device.usage_page)}:${hexId(device.usage)}`;
+}
+
+// The GLW config collection on the K99 V3 is the keyboard application
+// collection 0001:0000; the vendor pages FF31/FF70 do not answer GLW frames.
+function isGlwConfig(device) {
+  return Boolean(device.is_mchose) && device.usage_page === 1 && device.usage === 0;
+}
+
 function deviceTag(device) {
+  if (isGlwConfig(device)) return "GLW";
   if (device.is_mchose) return "MCHOSE";
   return "HID";
 }
@@ -45,6 +58,8 @@ function deviceCard(device) {
   appendMeta("VID:PID", `${hexId(device.vendor_id)}:${hexId(device.product_id)}`);
   appendMeta("bus", String(device.bus));
   appendMeta("descriptor", `${device.report_descriptor_len} B`);
+  const usage = usageLabel(device);
+  if (usage) appendMeta("usage", usage);
   if (device.phys) appendMeta("phys", device.phys);
   // Device serials (HID_UNIQ) are intentionally not rendered: they identify a
   // specific unit and are redacted by the Rust backend before reaching the UI.

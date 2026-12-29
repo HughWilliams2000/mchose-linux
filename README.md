@@ -30,9 +30,12 @@ sudo apt install ./mchose-linux_0.1.0_amd64.deb
 
 ## 当前能做什么
 
-- 桌面应用 `/usr/bin/mchose-linux`：只读列出本机 MCHOSE hidraw 节点（型号、VID:PID 等）；
+- 桌面应用 `/usr/bin/mchose-linux`：只读列出本机 MCHOSE hidraw 节点（型号、VID:PID、usage page 等），并标出 GLW 配置集合（`0001:0000`）；
 - 设备序列号默认显示为 `<redacted>`，不进入界面与日志；
-- `.deb` 目前只装桌面应用；`mchose` CLI 需从源码运行：`cargo run -p mchose-cli -- list [--json] [--full]`（`--full` 才输出原始序列号）。
+- `.deb` 目前只装桌面应用；`mchose` CLI 需从源码运行：
+  - `cargo run -p mchose-cli -- list [--json] [--full]`（`--full` 才输出原始序列号）；
+  - `cargo run -p mchose-cli -- probe --mock [--json]`：用合成设备验证 GLW 只读探测流程（真机只读探测尚未开启）；
+  - `cargo run -p mchose-cli -- replay <webhid-log.json> [--json]`：离线回放 `tools/webhid-logger.js` 的本地日志。
 
 ## 文档
 

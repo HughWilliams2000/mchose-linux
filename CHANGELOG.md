@@ -13,9 +13,15 @@
 - `tools/webhid-logger.js`、`tools/usbmon-capture.sh` 和 `tools/check-env.sh`。
 - GitHub 仓库元数据、VSCode 任务、Cline 规则和开发者交接文档；
 - 首版优先级调整为 Debian 13 x86_64 `.deb`，并确认不提供预编译 Arch `.pkg.tar.zst`。
+- 新 crate `mchose-protocol`：GLW 帧编解码（`0x55` 请求 / `0xAA` 回复，含长度、偏移与校验和，严格拒绝畸形帧）、只读命令 `0x04`/`0x05` 与 block 布局、`MockGlwDevice` 合成设备、`tools/webhid-logger.js` 日志回放。帧布局目前是 B/C 级假设（来自公开社区记录），尚未用真机取证；
+- `mchose-hid` 解析 sysfs `report_descriptor` 的 usage page / usage，并提供 GLW 配置集合（`0001:0000`，且必须是 MCHOSE 厂商 ID）的选择逻辑；`FF31`/`FF70` 与键盘、鼠标集合保持不探测；
+- `mchose probe --mock [--json]`：用合成设备跑通只读探测流程（真机只读探测未开启）；
+- `mchose replay <webhid-log.json> [--json]`：离线回放本地 WebHID 日志，重组 base/profile block 并解码电量；
+- `mchose list` 增加 usage 列并标注 `[GLW-CONFIG]`；桌面 UI 设备卡片显示 usage 与 GLW 标记。
 
 ### Changed
 
+- `report_descriptor_len` 改为 sysfs `report_descriptor` 的实际字节数（此前读到的是 sysfs 页大小 4096）。
 - 设计/规划文档（`docs/`，含原根目录的 `HANDOFF.md`）改为维护者本地保存并加入 `.gitignore`，不再随仓库发布；README、CONTRIBUTING、`tools/` 中对应的公开链接已移除；
 - README 顶部增加显著的“非官方、与 MCHOSE（迈从）官方无关”声明，并说明不使用官方 Logo、官方素材或官方代码。
 
