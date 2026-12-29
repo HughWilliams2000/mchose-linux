@@ -1595,6 +1595,7 @@ name = "mchose-cli"
 version = "0.1.0"
 dependencies = [
  "mchose-core",
+ "mchose-protocol",
  "serde_json",
 ]
 
@@ -1603,6 +1604,9 @@ name = "mchose-core"
 version = "0.1.0"
 dependencies = [
  "mchose-hid",
+ "mchose-protocol",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1622,6 +1626,14 @@ dependencies = [
  "serde_json",
  "tauri",
  "tauri-build",
+]
+
+[[package]]
+name = "mchose-protocol"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

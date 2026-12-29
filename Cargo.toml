@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/mchose-core",
     "crates/mchose-hid",
+    "crates/mchose-protocol",
     "crates/mchose-cli",
     "src-tauri",
 ]
@@ -18,6 +19,7 @@ repository = "https://github.com/HughWilliams2000/mchose-linux"
 [workspace.dependencies]
 mchose-core = { path = "crates/mchose-core" }
 mchose-hid = { path = "crates/mchose-hid" }
+mchose-protocol = { path = "crates/mchose-protocol" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
