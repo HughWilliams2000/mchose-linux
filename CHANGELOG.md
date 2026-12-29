@@ -22,6 +22,8 @@
 
 ### Changed
 
+- **GLW 帧布局修正为真机确认的 8 字节帧头**（2026-12-29，K99 V3 2.4G `3837:3033`，A 级读证据）：帧头是 `magic cmd 00 sum len offLo offHi 00`，数据区是第 `8..63` 共 56 字节（此前误按 7 字节帧头、57 字节数据区）。修正后 `profile[32] = 0x4b` → 75%（未充电），而旧布局会读成 0%；`base`/`profile` 的尾部填充（`0xa2`/`0x10`）也不再被中间的 `0x00` 打断；常量 `0x64` 从偏移 10 改到偏移 25（`CONSTANT_100_OFFSET`，实测偏移 10 是 `0x03`）；`tools/webhid-read-probe.js` 同步改到 8 字节帧头。解码同时接受“校验和包含第 7 字节”的变体（实测该字节恒为 `0x00`，两者无法区分）。
+- `mchose-protocol` 的证据等级由 B/C 假设升级为 A 级（仅读）：`frame.rs` 的单元测试改用真机抓包的四帧回复；`mchose replay` 对真机日志输出 75%（未充电）。
 - `tools/usbmon-capture.sh` 在没有 `tshark` 时回退到 `dumpcap`；`tools/check-env.sh` 增加 dumpcap、wireshark 组、debugfs 挂载、usbmon 设备文件和 udev 规则内容检查。
 - `report_descriptor_len` 改为 sysfs `report_descriptor` 的实际字节数（此前读到的是 sysfs 页大小 4096）。
 - 设计/规划文档（`docs/`，含原根目录的 `HANDOFF.md`）改为维护者本地保存并加入 `.gitignore`，不再随仓库发布；README、CONTRIBUTING、`tools/` 中对应的公开链接已移除；

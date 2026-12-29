@@ -9,9 +9,18 @@
  * It only ever sends the two documented GLW read commands:
  *   0x04  read base block      (56 + 8 bytes at offsets 0 and 56)
  *   0x05  read active profile  (56 + 8 bytes at offsets 0 and 56)
- * No write, reset, firmware or OTA command is implemented here. The frame
- * layout is a community hypothesis (see docs/02-protocol-capture-plan.md);
- * this probe exists to test it against the real device and record the result.
+ * No write, reset, firmware or OTA command is implemented here.
+ *
+ * Frame layout, confirmed against a real K99 V3 2.4G receiver on 2026-12-29
+ * (4/4 replies, checksums valid, profile[32] = 0x4b = 75 % battery):
+ *   byte 0     magic (0x55 request / 0xaa reply)
+ *   byte 1     command
+ *   byte 2     0x00
+ *   byte 3     checksum = (len + offLo + offHi + sum(data[56])) & 0xff
+ *   byte 4     len
+ *   byte 5..6  offset little-endian
+ *   byte 7     0x00 (reserved; see parseReply for the checksum tolerance)
+ *   byte 8..63 data (56 bytes)
  *
  * The probe uses the same JSON shape as tools/webhid-logger.js, so the saved
  * file can be replayed offline:
@@ -36,7 +45,9 @@
   }
 
   const REPORT_LEN = 64;
-  const HEADER_LEN = 7;
+  // 55 cmd 00 sum len offLo offHi 00 | data[56]
+  const HEADER_LEN = 8;
+  const RESERVED_INDEX = 7;
   const MAGIC_REQUEST = 0x55;
   const MAGIC_REPLY = 0xaa;
   const CMD_READ_BASE_BLOCK = 0x04;
@@ -93,8 +104,8 @@
     return total;
   };
 
-  // 55 cmd 00 sum len offLo offHi data[57]
-  // sum = len + offLo + offHi + data (the data area is zero for read requests).
+  // 55 cmd 00 sum len offLo offHi 00 data[56]
+  // sum = len + offLo + offHi + data[56] (the data area is zero for read requests).
   const buildRequest = (command, length, offset) => {
     const frame = new Uint8Array(REPORT_LEN);
     frame[0] = MAGIC_REQUEST;
@@ -107,7 +118,7 @@
     return frame;
   };
 
-  // aa cmd 00 sum len offLo offHi data[57]
+  // aa cmd 00 sum len offLo offHi 00 data[56]
   const parseReply = (input) => {
     let bytes = toBytes(input);
     if (bytes.length === REPORT_LEN + 1 && bytes[0] === 0x00) {
@@ -126,7 +137,11 @@
     const payload = bytes.subarray(HEADER_LEN);
     const expectedSum =
       (length + (offset & 0xff) + ((offset >> 8) & 0xff) + sum8(payload)) & 0xff;
-    if (storedSum !== expectedSum) {
+    // Byte 7 was 0x00 in every captured frame, so a device that includes it in
+    // its sum cannot be told apart from one that does not; accept both.
+    const reservedByte = bytes[RESERVED_INDEX];
+    const reservedSum = (expectedSum + reservedByte) & 0xff;
+    if (storedSum !== expectedSum && (reservedByte === 0 || storedSum !== reservedSum)) {
       return {
         ok: false,
         reason: `checksum 0x${storedSum.toString(16)} != 0x${expectedSum.toString(16)}`,

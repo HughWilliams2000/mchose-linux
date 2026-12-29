@@ -31,7 +31,7 @@ mchoseHid.save();
 
 ## `webhid-read-probe.js`
 
-只读探测脚本，用来验证 GLW 帧布局假设。在官方 WebHID 页面（不要先点网页的“连接设备”）粘贴到 DevTools Console 后：
+只读探测脚本，用来验证 GLW 帧布局。2026-12-29 已在 K99 V3 2.4G 接收器（`3837:3033`）上实测通过：4 帧全部有回复、校验和有效、`profile[32] = 0x4b`（75%）。在官方 WebHID 页面（不要先点网页的“连接设备”）粘贴到 DevTools Console 后：
 
 ```js
 await mchoseReadProbe.connect();   // 选择 0001:0000 集合
@@ -48,7 +48,7 @@ await mchoseReadProbe.close();
 cargo run -p mchose-cli -- replay ~/Downloads/mchose-webhid-probe-*.json
 ```
 
-如果四帧全部超时，说明帧布局/校验和假设不成立，先记录结果，再去抓包找官方实际发送的帧，不要改发其他命令。
+如果四帧全部超时，说明帧布局/校验和假设不成立，先记录结果，再去抓包找官方实际发送的帧，不要改发其他命令。已确认的帧结构（数据区从第 8 字节开始，第 7 字节为保留 `0x00`）见 `crates/mchose-protocol/src/frame.rs` 的模块注释。
 
 ## `usbmon-capture.sh`
 

@@ -154,7 +154,9 @@ fn probe_device(args: &[String]) -> ExitCode {
 
     if !mock {
         eprintln!("probe 目前只支持 --mock（模拟设备）。");
-        eprintln!("真机只读探测要等第一次 WebHID/usbmon 取证确认帧格式之后再启用；");
+        eprintln!(
+            "帧格式已用真机 WebHID 抓包确认（0x04/0x05，2026-12-29），hidraw 只读路径尚未实现；"
+        );
         eprintln!("在这之前本命令不会打开 /dev/hidraw*，也不会向任何真实设备写入数据。");
         return ExitCode::from(2);
     }
@@ -204,12 +206,12 @@ fn probe_device(args: &[String]) -> ExitCode {
             };
             println!("电量（设备精确值）: {}%（{state}）", battery.percent);
         }
-        None => println!("电量: 无法解析（block 布局假设不成立）"),
+        None => println!("电量: 无法解析（block 布局与实测布局不符）"),
     }
     println!("写入的报文数: {}", device.written_reports());
     println!();
     println!("说明: 以上全部为合成夹具数据，仅用于验证帧编解码与 block 读取流程；");
-    println!("      真机只读探测尚未开启（需要先完成一次 WebHID + usbmon 取证）。");
+    println!("      真机只读探测尚未开启（帧格式已于 2026-12-29 用真机确认，hidraw 路径待实现）。");
 
     ExitCode::SUCCESS
 }
@@ -319,7 +321,7 @@ fn replay_log(args: &[String]) -> ExitCode {
             };
             println!("电量（设备精确值）: {}%（{state}）", battery.percent);
         }
-        None => println!("电量: 无法解析（profile block 未捕获完整或布局假设不成立）"),
+        None => println!("电量: 无法解析（profile block 未捕获完整或布局与实测布局不符）"),
     }
     println!();
     println!("注意: 原始日志包含设备序列号，只能保存在本地，不要提交到 Git。");
@@ -342,6 +344,8 @@ fn print_help() {
     println!();
     println!("默认隐藏设备序列号（HID_UNIQ）；仅在确认安全时使用 --full 显示原始序列号。");
     println!("list 只读取 sysfs，不打开 /dev/hidraw*；probe 目前只支持 --mock，");
-    println!("真机只读探测要等第一次 WebHID + usbmon 取证确认帧格式之后才启用。");
+    println!(
+        "帧格式已于 2026-12-29 用真机 WebHID 抓包确认（8 字节帧头）；真机 hidraw 只读路径待实现。"
+    );
     println!("本项目不提供任何写入、恢复出厂或固件升级命令。");
 }

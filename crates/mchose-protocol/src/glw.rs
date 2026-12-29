@@ -2,6 +2,11 @@
 
 //! Read-only GLW command subset and block layout.
 //!
+//! The block offsets below were re-checked against the first project-local
+//! K99 V3 capture (`tools/webhid-read-probe.js`, 2026-12-29): the profile block
+//! answered `0x05` with `config[32] = 0x4b`, i.e. 75 % battery, and the
+//! constant `0x64` byte turned up at offset 25.
+//!
 //! Only the two commands that were observed answering on the keyboard
 //! collection `0001:0000` are defined:
 //!
@@ -41,9 +46,13 @@ pub const BATTERY_OFFSET: usize = 32;
 /// Bit 7 of the battery byte: cable plugged in.
 pub const CHARGING_BIT: u8 = 0x80;
 
-/// Offset that holds a constant `0x64` in captures. It is **not** the battery
-/// level; it is named here so a decoder cannot mistake it for one.
-pub const CONSTANT_100_OFFSET: usize = 10;
+/// Offset that holds a constant `0x64` in the captured profile block. It is
+/// **not** the battery level; it is named here so a decoder cannot mistake it
+/// for one.
+///
+/// The community notes place this byte at offset 10, but the K99 V3 capture of
+/// 2026-12-29 shows `0x64` at offset 25 and `0x03` at offset 10.
+pub const CONSTANT_100_OFFSET: usize = 25;
 
 /// Battery level and charging flag decoded from the active profile block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -2,36 +2,58 @@
 
 //! GLW frame encoding and decoding.
 //!
-//! # Layout (B/C-level hypothesis, see crate docs)
+//! # Layout (A-level evidence, K99 V3 2.4G capture 2026-12-29)
 //!
-//! One report is 64 bytes on Linux `hidraw`. Windows `hidapi` prepends a
-//! `0x00` report-ID byte, which is why some community notes describe the same
-//! frame as 65 bytes.
+//! One report is 64 bytes on Linux `hidraw` and is sent with report ID `0`.
+//! Windows `hidapi` prepends a `0x00` report-ID byte, which is why some
+//! community notes describe the same frame as 65 bytes.
 //!
 //! ```text
-//! byte  0     1    2        3    4    5     6     7..63
-//!       magic cmd  reserved sum  len  offLo offHi data (57 bytes)
+//! byte  0     1    2      3    4    5     6     7         8..63
+//!       magic cmd  0x00   sum  len  offLo offHi 0x00      data (56 bytes)
 //! ```
 //!
 //! * `magic` is [`REQUEST_MAGIC`] for host-to-device frames and
 //!   [`REPLY_MAGIC`] for device-to-host frames;
 //! * `len` is the number of block bytes the device returns starting at the
 //!   little-endian `offset`;
+//! * byte 7 is a reserved byte that was `0x00` in every captured frame of both
+//!   directions (4 device replies and 52 vendor page requests);
 //! * `sum` is the low byte of the running total over `len`, `offLo`, `offHi`
-//!   and the whole 57-byte data area (zero padding included). The community
-//!   request `55 03 00 38 38 00 00 00` matches this rule for `len = 0x38` and
-//!   an all-zero payload, which is why the length byte is part of the sum.
+//!   and the whole 56-byte data area (padding included).
+//!
+//! ## Why the data area starts at byte 8
+//!
+//! The first project-local capture of the real device (`tools/webhid-read-probe.js`,
+//! 2026-12-29) sent `0x04`/`0x05` with `56 + 8` chunks and got four replies. With
+//! the data area at byte 8:
+//!
+//! * the reassembled profile block reads `config[32] = 0x4b`, i.e. 75 % battery,
+//!   matching the community record for offset 32; with a 7-byte header the same
+//!   byte lands on `config[31]` and offset 32 reads a bogus `0x00`;
+//! * the base block becomes `00 03 00 01 02 03 aa bb` followed by a clean run of
+//!   56 `0xa2` padding bytes, and the profile block ends in a clean run of
+//!   twelve `0x10` bytes — both runs are broken by a stray `0x00` if byte 7 is
+//!   counted as data;
+//! * the vendor page's own `0xf2` request carries an ASCII string starting at
+//!   byte 8 (`5b 31 37 39 30 39 31 39 ...`, a serial number), never at byte 7.
+//!
+//! Because byte 7 was always `0x00` in every capture, summing bytes `7..=63`
+//! and summing bytes `8..=63` cannot be told apart on real traffic. Decoding
+//! therefore accepts a checksum that also covers byte 7, in case a device ever
+//! sets it.
 
 use std::fmt;
 
 /// Length of one HID report on Linux `hidraw`.
 pub const REPORT_LEN: usize = 64;
 
-/// Bytes in front of the data area: magic, command, reserved, checksum,
-/// length, offset low/high.
-pub const HEADER_LEN: usize = 7;
+/// Bytes in front of the data area: magic, command, `0x00`, checksum, length,
+/// offset low/high, reserved. Verified against the real device, see the module
+/// docs.
+pub const HEADER_LEN: usize = 8;
 
-/// Capacity of the data area (bytes `7..=63`).
+/// Capacity of the data area (bytes `8..=63`).
 pub const MAX_DATA: usize = REPORT_LEN - HEADER_LEN;
 
 /// Magic byte of a request frame (host to device).
@@ -44,6 +66,8 @@ const INDEX_COMMAND: usize = 1;
 const INDEX_CHECKSUM: usize = 3;
 const INDEX_LENGTH: usize = 4;
 const INDEX_OFFSET_LO: usize = 5;
+/// Reserved byte between the offset and the data area; `0x00` in every capture.
+const INDEX_RESERVED: usize = 7;
 const INDEX_DATA: usize = HEADER_LEN;
 
 /// Why a report could not be turned into a [`Frame`].
@@ -252,7 +276,14 @@ impl Frame {
         let expected = frame.checksum();
         let actual = report[INDEX_CHECKSUM];
         if expected != actual {
-            return Err(FrameError::ChecksumMismatch { expected, actual });
+            // Byte 7 was `0x00` in every captured frame, so a device that
+            // includes it in the sum cannot be told apart from one that does
+            // not. Accept that variant instead of rejecting a valid reply.
+            let reserved = report[INDEX_RESERVED];
+            let with_reserved = expected.wrapping_add(reserved);
+            if reserved == 0 || with_reserved != actual {
+                return Err(FrameError::ChecksumMismatch { expected, actual });
+            }
         }
         Ok(frame)
     }
@@ -284,9 +315,121 @@ mod tests {
         assert_eq!(
             &report[..8],
             &[0x55, 0x05, 0x00, 0x38, 0x38, 0x00, 0x00, 0x00],
-            "magic, command, reserved, checksum, length, offset, data"
+            "magic, command, 0x00, checksum, length, offset, reserved"
         );
         assert!(report[8..].iter().all(|byte| *byte == 0));
+    }
+
+    /// The four replies of the 2026-12-29 K99 V3 capture (`tools/webhid-read-probe.js`),
+    /// verbatim; long padding runs are written as `<byte>*<count>` to stay readable.
+    const CAPTURED_REPLIES: [&str; 4] = [
+        "aa 04 00 06 38 00 00 00 00 03 00 01 02 03 aa bb a2*48",
+        "aa 04 00 50 08 38 00 00 a2*8 00*48",
+        "aa 05 00 ef 38 00 00 00 50 00 aa bb 02 01 00 01 07 3c 03 00 01 00 ff 7c 00 00 00 00 ff 01 01 01 01 64 02 01 01 ff 00 00 4b 00 02 06 00 01 01 00 ff ff ff 00 00 3c 03 01 01 ff 00 00 10 10 10 10",
+        "aa 05 00 c0 08 38 00 00 10*8 00*48",
+    ];
+
+    fn parse_captured(text: &str) -> [u8; REPORT_LEN] {
+        let mut bytes = Vec::new();
+        for token in text.split_whitespace() {
+            match token.split_once('*') {
+                Some((byte, count)) => {
+                    let byte = u8::from_str_radix(byte, 16).expect("hex byte");
+                    let count: usize = count.parse().expect("run length");
+                    bytes.extend(std::iter::repeat_n(byte, count));
+                }
+                None => bytes.push(u8::from_str_radix(token, 16).expect("hex byte")),
+            }
+        }
+        assert_eq!(
+            bytes.len(),
+            REPORT_LEN,
+            "capture must be exactly one report"
+        );
+        let mut report = [0u8; REPORT_LEN];
+        report.copy_from_slice(&bytes);
+        report
+    }
+
+    #[test]
+    fn decodes_every_reply_of_the_real_device_capture() {
+        let mut base = [0u8; 64];
+        let mut profile = [0u8; 64];
+        for text in CAPTURED_REPLIES {
+            let frame = Frame::decode(&parse_captured(text)).expect("captured reply");
+            assert!(frame.is_reply());
+            let data = frame.data();
+            assert_eq!(data.len(), usize::from(frame.length()));
+            let start = usize::from(frame.offset());
+            let target = match frame.command() {
+                0x04 => &mut base,
+                0x05 => &mut profile,
+                other => panic!("unexpected captured command 0x{other:02x}"),
+            };
+            target[start..start + data.len()].copy_from_slice(data);
+        }
+
+        assert_eq!(
+            &base[..8],
+            &[0x00, 0x03, 0x00, 0x01, 0x02, 0x03, 0xaa, 0xbb]
+        );
+        assert!(
+            base[8..].iter().all(|byte| *byte == 0xa2),
+            "the base block ends in a clean 0xa2 padding run"
+        );
+        assert_eq!(profile[32], 0x4b, "75 % battery lives at offset 32");
+        assert_eq!(
+            profile[25], 0x64,
+            "the constant 0x64 byte lives at offset 25"
+        );
+        assert!(
+            profile[52..].iter().all(|byte| *byte == 0x10),
+            "the profile block ends in a clean 0x10 run"
+        );
+        let battery = crate::glw::parse_battery(&profile).expect("battery");
+        assert_eq!((battery.percent, battery.charging), (75, false));
+    }
+
+    #[test]
+    fn reserved_byte_is_not_part_of_the_data_area() {
+        // Reply #4 asks for 8 bytes at offset 56 and carries byte 7 = 0x00.
+        // Those eight data bytes must be the 0x10 run, not `00 10 10 ...`.
+        let frame = Frame::decode(&parse_captured(CAPTURED_REPLIES[3])).expect("captured reply");
+        assert_eq!(frame.offset(), 56);
+        assert_eq!(frame.length(), 8);
+        assert_eq!(frame.data(), &[0x10; 8]);
+    }
+
+    #[test]
+    fn accepts_a_checksum_that_covers_the_reserved_byte() {
+        let payload = [1u8, 2, 3, 4, 5, 6, 7, 8];
+        let mut report = Frame::reply(0x05, 8, 56, &payload).expect("reply").encode();
+        let plain_sum = report[INDEX_CHECKSUM];
+
+        // A reserved byte outside the sum is ignored.
+        report[INDEX_RESERVED] = 0x11;
+        assert_eq!(
+            Frame::decode(&report)
+                .expect("reserved byte ignored")
+                .data(),
+            &payload
+        );
+
+        // A device that includes the reserved byte in its sum is accepted too.
+        report[INDEX_CHECKSUM] = plain_sum.wrapping_add(0x11);
+        assert_eq!(
+            Frame::decode(&report)
+                .expect("reserved-inclusive sum")
+                .data(),
+            &payload
+        );
+
+        // Any other value is still a mismatch.
+        report[INDEX_CHECKSUM] = plain_sum.wrapping_add(0x12);
+        assert!(matches!(
+            Frame::decode(&report),
+            Err(FrameError::ChecksumMismatch { .. })
+        ));
     }
 
     #[test]
