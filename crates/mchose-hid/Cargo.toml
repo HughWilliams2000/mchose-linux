@@ -5,9 +5,10 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-description = "Read-only Linux hidraw enumeration for MCHOSE devices"
+description = "Linux hidraw enumeration and the read-only GLW byte channel for MCHOSE devices"
 
 [dependencies]
+libc.workspace = true
 serde.workspace = true
 
 [dev-dependencies]

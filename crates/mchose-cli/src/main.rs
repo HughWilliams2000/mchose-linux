@@ -110,7 +110,7 @@ fn list_devices(args: &[String]) -> ExitCode {
     );
     if let Some(config) = mchose_core::select_glw_config_node(&devices) {
         println!(
-            "GLW 配置集合（usage 0001:0000）位于 {}，本轮只做识别，不打开该节点。",
+            "GLW 配置集合（usage 0001:0000）位于 {}；`mchose probe` 只打开该节点并只发送 0x04/0x05 读命令。",
             config.dev_path.display()
         );
     }
@@ -136,10 +136,19 @@ fn hex_bytes(bytes: &[u8]) -> String {
 fn probe_device(args: &[String]) -> ExitCode {
     let mut mock = false;
     let mut json = false;
-    for arg in args {
+    let mut device_arg: Option<&str> = None;
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
         match arg.as_str() {
             "--mock" => mock = true,
             "--json" => json = true,
+            "--device" => match iter.next() {
+                Some(value) => device_arg = Some(value),
+                None => {
+                    eprintln!("--device 需要一个 /dev/hidrawN 路径");
+                    return ExitCode::from(2);
+                }
+            },
             "--help" | "-h" => {
                 print_help();
                 return ExitCode::SUCCESS;
@@ -152,15 +161,18 @@ fn probe_device(args: &[String]) -> ExitCode {
         }
     }
 
-    if !mock {
-        eprintln!("probe 目前只支持 --mock（模拟设备）。");
-        eprintln!(
-            "帧格式已用真机 WebHID 抓包确认（0x04/0x05，2026-12-29），hidraw 只读路径尚未实现；"
-        );
-        eprintln!("在这之前本命令不会打开 /dev/hidraw*，也不会向任何真实设备写入数据。");
+    if mock && device_arg.is_some() {
+        eprintln!("--mock 与 --device 不能同时使用。");
         return ExitCode::from(2);
     }
 
+    if mock {
+        return probe_mock(json);
+    }
+    probe_real(device_arg, json)
+}
+
+fn probe_mock(json: bool) -> ExitCode {
     let mut device = MockGlwDevice::new();
     let report = match mchose_core::probe::probe(&mut device, mchose_core::probe::DEFAULT_TIMEOUT) {
         Ok(report) => report,
@@ -176,17 +188,113 @@ fn probe_device(args: &[String]) -> ExitCode {
             "report": report,
             "reports_written": device.written_reports(),
         });
-        match serde_json::to_string_pretty(&payload) {
-            Ok(output) => println!("{output}"),
-            Err(error) => {
-                eprintln!("failed to encode JSON: {error}");
-                return ExitCode::from(1);
-            }
-        }
-        return ExitCode::SUCCESS;
+        return print_json(&payload);
     }
 
     println!("{APP_NAME} {APP_VERSION} — probe（模拟设备，未访问任何真实 HID 设备）");
+    print_probe_blocks(&report);
+    println!("写入的报文数: {}", device.written_reports());
+    println!();
+    println!("说明: 以上全部为合成夹具数据，仅用于验证帧编解码与 block 读取流程。");
+
+    ExitCode::SUCCESS
+}
+
+fn probe_real(device_arg: Option<&str>, json: bool) -> ExitCode {
+    let devices = match enumerate_devices() {
+        Ok(devices) => devices,
+        Err(error) => {
+            eprintln!("failed to enumerate /sys/class/hidraw: {error}");
+            return ExitCode::from(1);
+        }
+    };
+
+    // Only the MCHOSE `0001:0000` collection may be probed. `--device` narrows
+    // the list, it never widens it.
+    let target = match device_arg {
+        Some(path) => {
+            let wanted = std::path::Path::new(path);
+            let found = devices.iter().find(|device| device.dev_path == wanted);
+            if found.is_none() {
+                eprintln!(
+                    "指定的 {path} 不在当前 hidraw 枚举结果中；未打开任何 /dev/hidraw* 节点。"
+                );
+                return ExitCode::from(2);
+            }
+            found
+        }
+        None => mchose_core::select_glw_config_node(&devices),
+    };
+    let Some(target) = target else {
+        eprintln!(
+            "没有找到 MCHOSE 的 GLW 配置集合（usage 0001:0000）；未打开任何 /dev/hidraw* 节点。"
+        );
+        return ExitCode::from(1);
+    };
+    if !target.is_glw_candidate() {
+        eprintln!(
+            "{} 不是 MCHOSE 的 GLW 配置集合（usage {}）；只允许探测 0001:0000 节点，未打开该节点。",
+            target.dev_path.display(),
+            format_usage(target)
+        );
+        return ExitCode::from(2);
+    }
+
+    let report = match mchose_core::probe_hidraw(
+        &target.dev_path,
+        mchose_core::probe::DEFAULT_TIMEOUT,
+    ) {
+        Ok(report) => report,
+        Err(error) => {
+            eprintln!("probe failed: {error}");
+            if let mchose_core::ProbeError::Open { source, .. } = &error {
+                if source.kind() == std::io::ErrorKind::PermissionDenied {
+                    eprintln!(
+                        "提示: 该节点没有写权限。请确认 udev/70-mchose.rules 已安装且已重新插拔设备，"
+                    );
+                    eprintln!(
+                        "      并且当前用户会话拥有 uaccess ACL（getfacl {} 应显示 user:<you>:rw-）。",
+                        target.dev_path.display()
+                    );
+                }
+            }
+            return ExitCode::from(1);
+        }
+    };
+
+    if json {
+        let payload = serde_json::json!({
+            "mock": false,
+            "device": {
+                "hidraw": target.hidraw,
+                "dev_path": target.dev_path,
+                "vendor_id": target.vendor_id,
+                "product_id": target.product_id,
+                "name": target.name,
+            },
+            "report": report,
+        });
+        return print_json(&payload);
+    }
+
+    println!("{APP_NAME} {APP_VERSION} — probe（真机只读：仅发送 GLW 读命令 0x04/0x05）");
+    println!(
+        "设备: {} {}  {:04x}:{:04x}  {}",
+        target.hidraw,
+        target.dev_path.display(),
+        target.vendor_id,
+        target.product_id,
+        target.name.as_deref().unwrap_or("(no HID_NAME)")
+    );
+    print_probe_blocks(&report);
+    println!();
+    println!("说明: 本次只向该节点发送 0x04/0x05 读命令并读取回复；没有发送任何写入、");
+    println!("      恢复出厂或固件命令，也没有打开键盘/鼠标/厂商页集合。");
+
+    ExitCode::SUCCESS
+}
+
+fn print_probe_blocks(report: &mchose_core::ProbeReport) {
     println!(
         "base block    : {} 字节：{}",
         report.base_block.len(),
@@ -208,12 +316,19 @@ fn probe_device(args: &[String]) -> ExitCode {
         }
         None => println!("电量: 无法解析（block 布局与实测布局不符）"),
     }
-    println!("写入的报文数: {}", device.written_reports());
-    println!();
-    println!("说明: 以上全部为合成夹具数据，仅用于验证帧编解码与 block 读取流程；");
-    println!("      真机只读探测尚未开启（帧格式已于 2026-12-29 用真机确认，hidraw 路径待实现）。");
+}
 
-    ExitCode::SUCCESS
+fn print_json(payload: &serde_json::Value) -> ExitCode {
+    match serde_json::to_string_pretty(payload) {
+        Ok(output) => {
+            println!("{output}");
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("failed to encode JSON: {error}");
+            ExitCode::from(1)
+        }
+    }
 }
 
 fn replay_log(args: &[String]) -> ExitCode {
@@ -335,6 +450,8 @@ fn print_help() {
     println!("用法:");
     println!("  mchose list [--json] [--full]");
     println!("                             列出 Linux hidraw 节点（只读）");
+    println!("  mchose probe [--device /dev/hidrawN] [--json]");
+    println!("                             真机只读探测：只发送 GLW 读命令 0x04/0x05");
     println!("  mchose probe --mock [--json]");
     println!("                             用模拟设备验证 GLW 只读探测流程");
     println!("  mchose replay <log.json> [--json]");
@@ -343,9 +460,8 @@ fn print_help() {
     println!("  mchose help                显示帮助");
     println!();
     println!("默认隐藏设备序列号（HID_UNIQ）；仅在确认安全时使用 --full 显示原始序列号。");
-    println!("list 只读取 sysfs，不打开 /dev/hidraw*；probe 目前只支持 --mock，");
-    println!(
-        "帧格式已于 2026-12-29 用真机 WebHID 抓包确认（8 字节帧头）；真机 hidraw 只读路径待实现。"
-    );
+    println!("list 只读取 sysfs，不打开 /dev/hidraw*；probe 只打开 MCHOSE 的 GLW 配置集合");
+    println!("（usage 0001:0000），且只发送已确认的读命令 0x04/0x05（帧格式于 2026-12-29");
+    println!("用真机 WebHID 抓包确认，8 字节帧头）。键盘、鼠标与 FF31/FF70 厂商集合不会被打开。");
     println!("本项目不提供任何写入、恢复出厂或固件升级命令。");
 }

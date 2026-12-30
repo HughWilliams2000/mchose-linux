@@ -20,6 +20,7 @@ repository = "https://github.com/HughWilliams2000/mchose-linux"
 mchose-core = { path = "crates/mchose-core" }
 mchose-hid = { path = "crates/mchose-hid" }
 mchose-protocol = { path = "crates/mchose-protocol" }
+libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

@@ -2,17 +2,22 @@
 
 //! Read-only GLW probe: reads the base block and the active profile block.
 //!
-//! Only the two read commands `0x04` and `0x05` are ever sent. The module is
+//! Only the two read commands `0x04` and `0x05` are ever sent. The probe is
 //! transport-agnostic: the same code runs against the in-memory
-//! [`mchose_protocol::mock::MockGlwDevice`] today and against a real node once
-//! the first device capture has confirmed the frame layout.
+//! [`mchose_protocol::mock::MockGlwDevice`] (`mchose probe --mock`) and against
+//! a real `/dev/hidrawN` node through
+//! [`crate::transport::HidrawTransport`] (`mchose probe`, and the desktop UI).
 
+use crate::transport::HidrawTransport;
 use mchose_protocol::frame::{Frame, FrameError, MAX_DATA};
 use mchose_protocol::glw::{
     parse_battery, BatteryStatus, BLOCK_LEN, CMD_READ_ACTIVE_PROFILE, CMD_READ_BASE_BLOCK,
 };
 use mchose_protocol::transport::{exchange, ExchangeError, HidTransport};
 use serde::Serialize;
+use std::fmt;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Reply timeout used by the CLI. Community notes report sub-100 ms answers on
@@ -43,6 +48,49 @@ pub fn probe<T: HidTransport>(
         profile_block,
         battery,
     })
+}
+
+/// Why a real-device probe could not run.
+#[derive(Debug)]
+pub enum ProbeError {
+    /// The hidraw node could not be opened (missing permission, gone, wrong path).
+    Open { path: PathBuf, source: io::Error },
+    /// The device was opened but did not answer with valid read replies.
+    Exchange(ExchangeError),
+}
+
+impl fmt::Display for ProbeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Open { path, source } => {
+                write!(f, "cannot open {}: {source}", path.display())
+            }
+            Self::Exchange(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for ProbeError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Open { source, .. } => Some(source),
+            Self::Exchange(error) => Some(error),
+        }
+    }
+}
+
+/// Open the GLW config node and run the read-only probe against it.
+///
+/// The caller is responsible for picking the node with
+/// [`mchose_hid::select_glw_config_node`] (MCHOSE vendor ID + `0001:0000`
+/// collection); the transport itself refuses any report that is not one of the
+/// two read commands.
+pub fn probe_hidraw(dev_path: &Path, timeout: Duration) -> Result<ProbeReport, ProbeError> {
+    let mut transport = HidrawTransport::open(dev_path).map_err(|error| ProbeError::Open {
+        path: dev_path.to_path_buf(),
+        source: error.into(),
+    })?;
+    probe(&mut transport, timeout).map_err(ProbeError::Exchange)
 }
 
 /// Read a whole 64-byte block in as few chunks as the frame allows.
@@ -119,6 +167,14 @@ mod tests {
             result,
             Err(ExchangeError::Transport(TransportError::Timeout))
         ));
+    }
+
+    #[test]
+    fn probe_hidraw_refuses_paths_that_are_not_hidraw_nodes() {
+        let error = probe_hidraw(Path::new("/dev/null"), DEFAULT_TIMEOUT).expect_err("refused");
+        assert!(matches!(error, ProbeError::Open { .. }));
+        let error = probe_hidraw(Path::new("/dev/hidraw-not-real"), DEFAULT_TIMEOUT);
+        assert!(matches!(error, Err(ProbeError::Open { .. })));
     }
 
     #[test]

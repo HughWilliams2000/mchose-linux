@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Read-only enumeration of Linux `hidraw` devices.
+//! Linux `hidraw` enumeration and the read-only GLW byte channel.
 //!
-//! This module never opens `/dev/hidraw*`. It only reads Linux sysfs
-//! metadata and the sysfs `report_descriptor` attribute, so it cannot
-//! accidentally change device configuration.
+//! Enumeration ([`enumerate_devices`], [`enumerate_public_devices`]) never
+//! opens `/dev/hidraw*`: it only reads Linux sysfs metadata and the sysfs
+//! `report_descriptor` attribute, so it cannot accidentally change device
+//! configuration.
+//!
+//! The one place that performs I/O is [`channel`], and it is only used after
+//! [`select_glw_config_node`] picked the MCHOSE `0001:0000` collection, with
+//! `mchose-protocol` restricting the traffic to the read commands `0x04`/`0x05`.
+
+pub mod channel;
 
 use serde::Serialize;
 use std::fs;
