@@ -25,6 +25,8 @@
 - `mchose-protocol::glw::{READ_ONLY_COMMANDS, is_read_only_command}` 与 `ExchangeError::Disallowed`：读命令白名单收进协议层；
 - `mchose replay` 新增“设备回复总览”：`replay::replies()`/`replay::reply_groups()` 把日志里所有设备回复按命令分组（含没能和请求配对的那些），用来读官方页面的会话 A（`0x03`/`0xf1`/`0xf2`/`0xa9` 的回复会明确标注“未确认：仅观察记录，项目不会发送”），`--json` 同步增加 `replies` 与 `reply_commands`；
 - `tools/webhid-logger.js` 记录被拒绝的 WebHID 调用（`logger:tx-rejected`，含方法名、reportId 与错误文本，并在 Console 打 `console.warn`）；上次会话 A 只有 `tx` 没有 `rx` 的原因是 `InvalidStateError`，现在从日志本身就能看出来。
+- `mchose replay` 新增“无回复诊断”（`replay::diagnose()` / `CaptureDiagnosis`）：当日志里一帧回复都没有时，直接列出请求数、原始输入报告数、`device:attached` 是否出现、以及 `open()` / report 调用的拒绝原因（相同文本合并为 `×N`）；`--json` 同步增加 `diagnosis` 对象；
+- `tools/webhid-logger.js` 不再只在粘贴瞬间和 `connect` 事件上挂 `inputreport` 监听：`open()`、`requestDevice()` 返回的设备、以及任何一次 `sendReport`/`sendFeatureReport`/`receiveFeatureReport` 调用的 `this` 都会补挂（`device:attached` 会记录一次），并新增 `logger:open-rejected` 与 Console 的 `[MCHOSE] open rejected: ...`。2026-12-30 的会话 A 日志（92 帧 `tx`、0 帧 `rx`、无 `device:attached`）就是旧版没有挂上监听导致的——“先粘 logger 再连接设备”时 `getDevices()` 是空的，而 `requestDevice()` 不会触发 `connect` 事件。
 
 ### Changed
 

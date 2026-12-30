@@ -31,6 +31,9 @@ pub struct LogEntry {
     /// Hex string of the report bytes, when the event carries one.
     #[serde(default)]
     pub data: Option<String>,
+    /// Error text carried by `logger:tx-rejected` and `logger:open-rejected`.
+    #[serde(default)]
+    pub message: Option<String>,
 }
 
 /// A request and the reply that answered it.
@@ -195,6 +198,51 @@ pub fn reply_groups(frames: &[Frame]) -> Vec<ReplyGroup> {
         .collect()
 }
 
+/// Why a capture contains (almost) no device replies, as far as the dump itself
+/// shows.
+///
+/// A capture can hold a full page's worth of requests and still no replies when
+/// the vendor page's own `open()` calls are rejected, and a logger installed
+/// before the device is granted only observes replies once it has attached an
+/// `inputreport` listener to the device the page actually uses. Both facts are
+/// recorded by `tools/webhid-logger.js`, so the replay can name them instead of
+/// leaving "0 replies" unexplained.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CaptureDiagnosis {
+    /// `tx:sendReport` entries in the log.
+    pub requests: usize,
+    /// `rx:inputreport` entries in the log, before GLW decoding.
+    pub inputs: usize,
+    /// Whether the logger ever attached to a device (`device:attached`).
+    pub device_attached: bool,
+    /// Rejected `open()` calls, with their error text.
+    pub open_rejections: Vec<String>,
+    /// Rejected report calls, with their error text.
+    pub tx_rejections: Vec<String>,
+}
+
+/// Collect the observable reasons a capture has no device replies.
+pub fn diagnose(log: &LogFile) -> CaptureDiagnosis {
+    let mut diagnosis = CaptureDiagnosis::default();
+
+    for entry in &log.entries {
+        match entry.event.as_str() {
+            "tx:sendReport" => diagnosis.requests += 1,
+            "rx:inputreport" => diagnosis.inputs += 1,
+            "device:attached" => diagnosis.device_attached = true,
+            "logger:open-rejected" => diagnosis
+                .open_rejections
+                .push(entry.message.clone().unwrap_or_default()),
+            "logger:tx-rejected" => diagnosis
+                .tx_rejections
+                .push(entry.message.clone().unwrap_or_default()),
+            _ => {}
+        }
+    }
+
+    diagnosis
+}
+
 fn decoded(hex: &str) -> Option<Frame> {
     decode_logged_report(hex)
 }
@@ -268,6 +316,7 @@ mod tests {
         let mut entries = vec![LogEntry {
             event: "marker".to_owned(),
             data: None,
+            message: None,
         }];
 
         for command in [CMD_READ_BASE_BLOCK, CMD_READ_ACTIVE_PROFILE] {
@@ -277,14 +326,17 @@ mod tests {
                 entries.push(LogEntry {
                     event: "tx:sendReport".to_owned(),
                     data: Some(hex_of(&request.encode())),
+                    message: None,
                 });
                 entries.push(LogEntry {
                     event: "rx:inputreport".to_owned(),
                     data: Some(hex_of(&[0u8; 8])),
+                    message: None,
                 });
                 entries.push(LogEntry {
                     event: "rx:inputreport".to_owned(),
                     data: Some(hex_of(&reply.encode())),
+                    message: None,
                 });
             }
         }
@@ -389,22 +441,27 @@ mod tests {
             LogEntry {
                 event: "tx:sendReport".to_owned(),
                 data: Some(hex_of(&read.encode())),
+                message: None,
             },
             LogEntry {
                 event: "tx:sendReport".to_owned(),
                 data: Some(hex_of(&write.encode())),
+                message: None,
             },
             LogEntry {
                 event: "rx:inputreport".to_owned(),
                 data: Some(hex_of(&[0u8; 8])),
+                message: None,
             },
             LogEntry {
                 event: "rx:inputreport".to_owned(),
                 data: Some(hex_of(&read_reply.encode())),
+                message: None,
             },
             LogEntry {
                 event: "rx:inputreport".to_owned(),
                 data: Some(hex_of(&info_reply.encode())),
+                message: None,
             },
         ];
         let log = LogFile {
@@ -433,6 +490,56 @@ mod tests {
                 },
             ]
         );
+    }
+
+    /// A capture can hold a full page's worth of requests with no replies at
+    /// all: the vendor page's own `open()` is rejected and the logger never
+    /// attached an `inputreport` listener. `diagnose` names both, so replay can
+    /// explain "0 replies" instead of leaving it to guesswork.
+    #[test]
+    fn diagnose_names_the_reasons_a_capture_has_no_replies() {
+        let entry = |event: &str, message: Option<&str>| LogEntry {
+            event: event.to_owned(),
+            data: None,
+            message: message.map(str::to_owned),
+        };
+        let log = LogFile {
+            schema: "mchose-webhid-log/1".to_owned(),
+            entries: vec![
+                entry("tx:sendReport", None),
+                entry("tx:sendReport", None),
+                entry("logger:open-rejected", Some("InvalidStateError: busy")),
+                entry("logger:tx-rejected", Some("InvalidStateError: busy")),
+            ],
+        };
+
+        let diagnosis = diagnose(&log);
+        assert_eq!(diagnosis.requests, 2);
+        assert_eq!(diagnosis.inputs, 0);
+        assert!(!diagnosis.device_attached);
+        assert_eq!(diagnosis.open_rejections, ["InvalidStateError: busy"]);
+        assert_eq!(diagnosis.tx_rejections, ["InvalidStateError: busy"]);
+    }
+
+    #[test]
+    fn diagnose_reports_an_attached_device_and_captured_inputs() {
+        let (log, _, _) = synthetic_log();
+        let mut entries = log.entries.clone();
+        entries.push(LogEntry {
+            event: "device:attached".to_owned(),
+            data: None,
+            message: None,
+        });
+        let diagnosis = diagnose(&LogFile {
+            schema: log.schema,
+            entries,
+        });
+
+        assert_eq!(diagnosis.requests, 4);
+        assert!(diagnosis.inputs > 0);
+        assert!(diagnosis.device_attached);
+        assert!(diagnosis.open_rejections.is_empty());
+        assert!(diagnosis.tx_rejections.is_empty());
     }
 
     #[test]

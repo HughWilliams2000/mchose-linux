@@ -79,7 +79,8 @@
   };
 
   const attachInputLogging = (device) => {
-    if (!device || device.__mchoseInputLoggerAttached) return;
+    if (!device || typeof device.addEventListener !== "function") return;
+    if (device.__mchoseInputLoggerAttached) return;
     device.__mchoseInputLoggerAttached = true;
 
     device.addEventListener("inputreport", (event) => {
@@ -114,6 +115,18 @@
     if (typeof original !== "function" || original.__mchoseWrapped) return;
 
     const wrapped = function (...args) {
+      // Attach the `inputreport` listener to the device that is actually in
+      // use. When the logger is installed before the user picks a device,
+      // `getDevices()` at install time is still empty and `requestDevice()`
+      // does not emit a `connect` event, so the earlier capture recorded `tx`
+      // frames while the device's replies were never observed. Attaching here
+      // also runs before the first send, so the first reply is captured too.
+      try {
+        attachInputLogging(this);
+      } catch (_) {
+        // Never break the official page's WebHID call.
+      }
+
       try {
         if (name === "receiveFeatureReport") {
           record(`tx:${name}`, {
@@ -193,9 +206,90 @@
     HIDDevice.prototype[name] = wrapped;
   };
 
+  // `open()` is chained here as well: the official page opens the same device
+  // from two places (device card + state read) and one of those calls rejects
+  // with `InvalidStateError`, which is exactly what a "tx but no rx" capture
+  // needs to show. The original promise is returned unchanged.
+  const wrapOpen = () => {
+    const original = HIDDevice.prototype.open;
+    if (typeof original !== "function" || original.__mchoseWrapped) return;
+
+    const wrapped = function (...args) {
+      try {
+        attachInputLogging(this);
+      } catch (_) {
+        // Never break the official page's WebHID call.
+      }
+
+      const result = Reflect.apply(original, this, args);
+
+      if (result && typeof result.then === "function") {
+        result.then(undefined, (error) => {
+          try {
+            const message = String(error);
+            console.warn(`[MCHOSE] open rejected: ${message}`);
+            record("logger:open-rejected", {
+              message,
+              vendorId: this.vendorId,
+              productId: this.productId,
+            });
+          } catch (_) {
+            // Logging must never break the official page's call.
+          }
+        });
+      }
+
+      return result;
+    };
+
+    wrapped.__mchoseWrapped = true;
+    HIDDevice.prototype.open = wrapped;
+  };
+
+  // The page obtains its device from `navigator.hid.requestDevice()`. Attach
+  // input logging as soon as that resolves so replies are captured even if the
+  // page never calls a report method on that object. The original promise is
+  // returned unchanged.
+  const wrapRequestDevice = () => {
+    const proto = navigator.hid && Object.getPrototypeOf(navigator.hid);
+    if (!proto || typeof proto.requestDevice !== "function") return;
+    const original = proto.requestDevice;
+    if (original.__mchoseWrapped) return;
+
+    const wrapped = function (...args) {
+      const result = Reflect.apply(original, this, args);
+
+      if (result && typeof result.then === "function") {
+        result.then(
+          (devices) => {
+            try {
+              for (const device of devices || []) attachInputLogging(device);
+            } catch (_) {
+              // Attaching input logging is best-effort.
+            }
+          },
+          () => {
+            // The chooser was dismissed or denied; nothing to capture.
+          },
+        );
+      }
+
+      return result;
+    };
+
+    wrapped.__mchoseWrapped = true;
+    try {
+      proto.requestDevice = wrapped;
+    } catch (_) {
+      // A non-writable prototype entry is not fatal; the other hooks remain.
+    }
+  };
+
   wrapMethod("sendReport");
   wrapMethod("sendFeatureReport");
   wrapMethod("receiveFeatureReport");
+  wrapOpen();
+  wrapRequestDevice();
 
   navigator.hid.addEventListener("connect", (event) => {
     try {

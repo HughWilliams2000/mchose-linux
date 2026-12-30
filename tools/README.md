@@ -17,7 +17,9 @@ tools/check-env.sh --ssh
 
 在 Chrome 中打开官方 WebHID 驱动后，把该文件内容粘贴到 DevTools Console。它会包装 `HIDDevice` 的发送方法并监听输入报告，不改变页面行为。
 
-如果页面的调用被拒绝（例如 `InvalidStateError`），日志里会多出一条 `logger:tx-rejected`（含方法名与错误文本），Console 也会打印 `[MCHOSE] sendReport rejected: ...`。这是“只有 `tx` 没有 `rx`”的常见原因。
+如果页面的调用被拒绝（例如 `InvalidStateError`），日志里会多出一条 `logger:tx-rejected`（含方法名与错误文本），Console 也会打印 `[MCHOSE] sendReport rejected: ...`；`open()` 被拒绝记为 `logger:open-rejected`，Console 打印 `[MCHOSE] open rejected: ...`。
+
+`inputreport` 监听会在第一次见到设备时挂上：`requestDevice()` 返回的设备、`open()`、以及任意一次 `sendReport`/`sendFeatureReport`/`receiveFeatureReport` 调用的对象都会补挂，并各记一条 `device:attached`。所以“先把 logger 粘好、再点网页连接设备”也能抓到回复——旧版只在粘贴瞬间和 `connect` 事件上挂，那时 `getDevices()` 还是空的，`requestDevice()` 又不触发 `connect`，结果就是只有 `tx` 没有 `rx`。`mchose replay` 会在这种日志末尾打印“无回复诊断”，直接指出缺少 `device:attached` 和拒绝原因。
 
 连接设备后，在关键操作前后打标记：
 

@@ -3,6 +3,7 @@
 use mchose_core::{enumerate_devices, HidrawDevice, APP_NAME, APP_VERSION};
 use mchose_protocol::mock::MockGlwDevice;
 use mchose_protocol::replay::{self, LogFile};
+use std::collections::BTreeMap;
 use std::env;
 use std::process::ExitCode;
 
@@ -384,6 +385,7 @@ fn replay_log(args: &[String]) -> ExitCode {
         .profile
         .as_ref()
         .and_then(|block| mchose_protocol::glw::parse_battery(block));
+    let diagnosis = replay::diagnose(&log);
 
     if json {
         let payload = serde_json::json!({
@@ -402,6 +404,13 @@ fn replay_log(args: &[String]) -> ExitCode {
             "base_block": blocks.base.map(|block| block.to_vec()),
             "profile_block": blocks.profile.map(|block| block.to_vec()),
             "battery": battery,
+            "diagnosis": {
+                "requests": diagnosis.requests,
+                "inputs": diagnosis.inputs,
+                "device_attached": diagnosis.device_attached,
+                "open_rejections": diagnosis.open_rejections,
+                "tx_rejections": diagnosis.tx_rejections,
+            },
         });
         match serde_json::to_string_pretty(&payload) {
             Ok(output) => println!("{output}"),
@@ -467,10 +476,40 @@ fn replay_log(args: &[String]) -> ExitCode {
         }
         None => println!("电量: 无法解析（profile block 未捕获完整或布局与实测布局不符）"),
     }
+    if replies.is_empty() {
+        println!("无回复诊断（仅根据日志本身，不访问设备）:");
+        println!(
+            "  请求 {} 帧，原始输入报告 {} 帧",
+            diagnosis.requests, diagnosis.inputs
+        );
+        if !diagnosis.device_attached {
+            println!("  logger 从未挂上 inputreport 监听（日志里没有 device:attached）");
+            println!("  可能原因：设备是在粘贴 logger 之后才授权的，旧版 logger 不会观察它的回复");
+            println!("  处理：用当前 tools/webhid-logger.js 重新粘贴并重跑，再保存这份日志");
+        }
+        for line in rejection_lines(&diagnosis.open_rejections) {
+            println!("  open() 被拒绝 {line}");
+        }
+        for line in rejection_lines(&diagnosis.tx_rejections) {
+            println!("  report 调用被拒绝 {line}");
+        }
+    }
     println!();
     println!("注意: 原始日志包含设备序列号，只能保存在本地，不要提交到 Git。");
 
     ExitCode::SUCCESS
+}
+
+/// Collapse identical rejection messages into one `×N: message` line each.
+fn rejection_lines(messages: &[String]) -> Vec<String> {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for message in messages {
+        *counts.entry(message.as_str()).or_default() += 1;
+    }
+    counts
+        .into_iter()
+        .map(|(message, count)| format!("×{count}: {message}"))
+        .collect()
 }
 
 fn print_help() {
