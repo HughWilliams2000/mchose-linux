@@ -189,13 +189,31 @@ mod tests {
     }
 
     #[test]
-    fn stays_silent_for_unknown_commands() {
+    fn refuses_unknown_commands_before_writing() {
         let mut device = MockGlwDevice::new();
         let request = Frame::request(0x02, 8, 0).expect("request");
         let result = exchange(&mut device, &request, TIMEOUT);
         assert!(matches!(
             result,
-            Err(ExchangeError::Transport(TransportError::Timeout))
+            Err(ExchangeError::Disallowed { command: 0x02 })
+        ));
+        assert_eq!(
+            device.written_reports(),
+            0,
+            "a refused command must never reach the device"
+        );
+    }
+
+    #[test]
+    fn stays_silent_for_unknown_commands_written_directly() {
+        // Defence in depth: even if a caller bypasses `exchange`, the simulator
+        // answers nothing but the two read commands.
+        let mut device = MockGlwDevice::new();
+        let report = Frame::request(0x02, 8, 0).expect("request").encode();
+        assert!(device.write_report(&report).is_ok());
+        assert!(matches!(
+            device.read_report(Duration::from_millis(1)),
+            Err(TransportError::Timeout)
         ));
         assert_eq!(device.written_reports(), 1);
     }

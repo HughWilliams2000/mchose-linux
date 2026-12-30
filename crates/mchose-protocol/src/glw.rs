@@ -40,6 +40,19 @@ pub const CAPTURE_CHUNK_LEN: u8 = 56;
 /// Largest chunk a single reply can carry.
 pub const MAX_CHUNK_LEN: u8 = MAX_DATA as u8;
 
+/// Every command this project is allowed to send, in one place.
+///
+/// Any command outside this list — writes, resets, firmware or OTA commands —
+/// must not reach a device before A-level evidence exists; the check lives in
+/// [`is_read_only_command`] and is enforced by
+/// [`crate::transport::exchange`] and the hidraw adapter.
+pub const READ_ONLY_COMMANDS: [u8; 2] = [CMD_READ_BASE_BLOCK, CMD_READ_ACTIVE_PROFILE];
+
+/// Whether `command` is one of the two read-only commands above.
+pub fn is_read_only_command(command: u8) -> bool {
+    READ_ONLY_COMMANDS.contains(&command)
+}
+
 /// Offset of the battery byte inside the active profile block.
 pub const BATTERY_OFFSET: usize = 32;
 
@@ -131,5 +144,18 @@ mod tests {
         assert_eq!(parse_battery(&[0u8; BATTERY_OFFSET]), None);
         assert_eq!(parse_battery(&profile_with_battery(101)), None);
         assert_eq!(parse_battery(&profile_with_battery(0x80 | 120)), None);
+    }
+
+    #[test]
+    fn allows_only_the_two_read_commands() {
+        assert!(is_read_only_command(CMD_READ_BASE_BLOCK));
+        assert!(is_read_only_command(CMD_READ_ACTIVE_PROFILE));
+        // Every write-shaped, reset, firmware or vendor-page command is refused.
+        for command in [0x00, 0x02, 0x03, 0x06, 0x0a, 0xa9, 0xf1, 0xf2, 0xff] {
+            assert!(
+                !is_read_only_command(command),
+                "command 0x{command:02x} must never be sent"
+            );
+        }
     }
 }
