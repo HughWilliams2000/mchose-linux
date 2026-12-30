@@ -26,10 +26,14 @@
 - `mchose replay` 新增“设备回复总览”：`replay::replies()`/`replay::reply_groups()` 把日志里所有设备回复按命令分组（含没能和请求配对的那些），用来读官方页面的会话 A（`0x03`/`0xf1`/`0xf2`/`0xa9` 的回复会明确标注“未确认：仅观察记录，项目不会发送”），`--json` 同步增加 `replies` 与 `reply_commands`；
 - `tools/webhid-logger.js` 记录被拒绝的 WebHID 调用（`logger:tx-rejected`，含方法名、reportId 与错误文本，并在 Console 打 `console.warn`）；上次会话 A 只有 `tx` 没有 `rx` 的原因是 `InvalidStateError`，现在从日志本身就能看出来。
 - `mchose replay` 新增“无回复诊断”（`replay::diagnose()` / `CaptureDiagnosis`）：当日志里一帧回复都没有时，直接列出请求数、原始输入报告数、`device:attached` 是否出现、以及 `open()` / report 调用的拒绝原因（相同文本合并为 `×N`）；`--json` 同步增加 `diagnosis` 对象；
+- `mchose-protocol::frame::{Frame::decode_unchecked, Frame::checksum_verified}` 与 `replay::decode_report_bytes_unchecked`：官方网页的 GLW 驱动只按 magic / 命令 / 长度（`<=` 请求长度）/ 偏移匹配回复，**从不重算回复校验和**；K99 V3 的 `0x03` 回复（38 字节，`0x38` 而非按 `0x04`/`0x05` 规则算出的 `0x80`）和 `0xa9` 回复（校验和只覆盖 `len` 字节）都不符合 `0x04`/`0x05` 的校验规则。回放现在按官方页面的方式读取回复，`mchose replay` 对 2026-12-30 的会话 A 日志从“61 帧请求、56 帧有回复”变为 **61/61**，`0x03`/`0xa9` 不再被误报为“无回复”；`--json` 增加 `unverified_replies`，文本输出对这类回复单独标注；**block 重组仍然只接受校验和验证通过的回复**（`replay::blocks`），所以电量证据不受影响；
 - `tools/webhid-logger.js` 不再只在粘贴瞬间和 `connect` 事件上挂 `inputreport` 监听：`open()`、`requestDevice()` 返回的设备、以及任何一次 `sendReport`/`sendFeatureReport`/`receiveFeatureReport` 调用的 `this` 都会补挂（`device:attached` 会记录一次），并新增 `logger:open-rejected` 与 Console 的 `[MCHOSE] open rejected: ...`。2026-12-30 的会话 A 日志（92 帧 `tx`、0 帧 `rx`、无 `device:attached`）就是旧版没有挂上监听导致的——“先粘 logger 再连接设备”时 `getDevices()` 是空的，而 `requestDevice()` 不会触发 `connect` 事件。
 
 ### Changed
 
+- `mchose replay` 的“设备回复总览”现在也会列出校验和不符合 `0x04`/`0x05` 规则的回复帧，并在文本输出里标注数量；
+- `crates/mchose-protocol/src/glw.rs` 记录官方网页 GLW 驱动（`3837:3033` 走 `manufacture === "glw"` 分支）的命令语义，仅作取证记录，**不会发送**：`0x03` = `getInfo`（读 56 @0；实际回 38 字节：`u16` LE 固件 `0x0134` = 1.34、`u16` LE RF 固件 `0x0131` = 1.31、`0xffff`、ASCII `,Sep 22 2026,09:59:44`、`2.4G Dongle`，与官方固件清单 `fwVersion: 134` / `rfFwVersion: 131` / `Dongle_V131_20260922` 一致）、`0x05` = `getFuncConfig(profile)`（读 64 @`64*profile`）、`0x06`/`0x09`/`0x0e` = 写（profile/键位/基础块）、`0x07`/`0x08` = `getKeyMatrix`（按 512 字节步长分块）、`0xa0` = `getKeyTrigger`（每层 1024 字节）、`0xa9` = `endCalibration`（写形命令）、`0xf1`/`0xf2` = `get/setCustomData`（56 字节分块的 JSON 参数区）；同一段文档还给出 `0x05` block 的官方字段释义（`rf_battery = 127 & e[32]`、`isCharging = e[32] >> 7 & 1`、`e[4]` 回报率、`e[35]` 休眠时间等），解释了 12-29/12-30 两次抓包里偏移 `4`、`35` 变化的原因；
+- 记录电量显示差异：官方页面把设备回报的精确电量按 10% 档位显示（档位表 `75-84` → `80`），所以同一台设备在官方页面显示 **80%**、本项目解码为 **75%**（`profile[32] = 0x4b`，未充电），两者并不矛盾；
 - `mchose-protocol::transport::exchange` 现在在写入前强制只读命令白名单（非 `0x04`/`0x05` 或回复帧直接返回 `ExchangeError::Disallowed`，不会写出任何字节），并跳过与本次请求无关的 input report（键盘报文、其它命令的应答）继续等真正的回复，直到超时；
 - `mchose probe` 不带 `--mock` 时走真机只读路径（此前会报错退出）；`--mock` 与真机共用同一套 `probe()` 与分片逻辑；
 - 桌面 UI 首页新增“GLW 只读探测”面板（只读、按钮触发），状态栏与说明文字改为“只读 · 0x04/0x05”；Rust 端新增 `probe_glw_device` 命令，只把解码后的电量/充电传给 WebView，block 数据不出 Rust；

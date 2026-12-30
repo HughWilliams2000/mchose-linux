@@ -380,6 +380,10 @@ fn replay_log(args: &[String]) -> ExitCode {
         .count();
     let replies = replay::replies(&log);
     let reply_groups = replay::reply_groups(&replies);
+    let unverified_replies = replies
+        .iter()
+        .filter(|reply| !reply.checksum_verified())
+        .count();
     let blocks = replay::blocks(&exchanges);
     let battery = blocks
         .profile
@@ -393,6 +397,7 @@ fn replay_log(args: &[String]) -> ExitCode {
             "exchanges": exchanges.len(),
             "paired": paired,
             "replies": replies.len(),
+            "unverified_replies": unverified_replies,
             "reply_commands": reply_groups
                 .iter()
                 .map(|group| serde_json::json!({
@@ -440,6 +445,12 @@ fn replay_log(args: &[String]) -> ExitCode {
         );
     }
     println!("设备回复总览: {} 帧（按命令分组，含未配对）", replies.len());
+    if unverified_replies > 0 {
+        println!(
+            "  其中 {} 帧校验和不符合 0x04/0x05 规则（官方页面只比对 magic/命令/长度/偏移，不校验回复校验和）",
+            unverified_replies
+        );
+    }
     for group in &reply_groups {
         let offsets = group
             .offsets

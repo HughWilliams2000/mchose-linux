@@ -7,6 +7,11 @@
 //! skipped instead of guessed at, so a normal typing session around a probe
 //! does not break the replay. The dump itself is maintainer-local: it contains
 //! the device serial and must never be committed.
+//!
+//! Replies are decoded the way the vendor page accepts them — magic, command,
+//! length and offset, no checksum — because the K99 V3 answers `0x03` and
+//! `0xa9` with checksums that do not follow the `0x04`/`0x05` rule. Block
+//! reassembly still demands a verified checksum, see [`blocks`].
 
 use crate::frame::{Frame, FrameError, REPORT_LEN};
 use crate::glw::{BLOCK_LEN, CMD_READ_ACTIVE_PROFILE, CMD_READ_BASE_BLOCK};
@@ -64,11 +69,35 @@ pub fn decode_logged_report(data: &str) -> Option<Frame> {
 }
 
 /// Decode raw report bytes, tolerating one leading `0x00` report-ID byte.
+///
+/// The checksum must match: this is the entry point used for requests and for
+/// the project's own traffic.
 pub fn decode_report_bytes(bytes: &[u8]) -> Result<Frame, FrameError> {
-    if bytes.len() == REPORT_LEN + 1 && bytes[0] == 0x00 {
-        return Frame::decode(&bytes[1..]);
+    decode_report_with(bytes, false)
+}
+
+/// Decode raw report bytes **without** rejecting a checksum mismatch.
+///
+/// The vendor page accepts a reply on magic, command, length and offset alone
+/// and the K99 V3 answers `0x03` and `0xa9` with checksums that do not follow
+/// the `0x04`/`0x05` rule, so a session-A log can only be read this way. The
+/// returned frame still reports [`Frame::checksum_verified`], which is `true`
+/// exactly when the checksum happens to follow the rule.
+pub fn decode_report_bytes_unchecked(bytes: &[u8]) -> Result<Frame, FrameError> {
+    decode_report_with(bytes, true)
+}
+
+fn decode_report_with(bytes: &[u8], unchecked: bool) -> Result<Frame, FrameError> {
+    let report = if bytes.len() == REPORT_LEN + 1 && bytes[0] == 0x00 {
+        &bytes[1..]
+    } else {
+        bytes
+    };
+    if unchecked {
+        Frame::decode_unchecked(report)
+    } else {
+        Frame::decode(report)
     }
-    Frame::decode(bytes)
 }
 
 /// Pair `tx:sendReport` entries with the `rx:inputreport` reply that follows.
@@ -76,6 +105,11 @@ pub fn decode_report_bytes(bytes: &[u8]) -> Result<Frame, FrameError> {
 /// Reports that are not GLW frames — normal keyboard input, for example — are
 /// skipped. Nothing is invented: a request without a captured reply keeps
 /// `reply: None`.
+///
+/// Requests must decode with a valid checksum, replies are read without one:
+/// the vendor page accepts a reply on magic, command, length and offset alone
+/// and the K99 V3 answers `0x03`/`0xa9` with checksums that do not follow the
+/// `0x04`/`0x05` rule. [`blocks`] re-checks the checksum before using a reply.
 pub fn exchanges(log: &LogFile) -> Vec<Exchange> {
     let mut exchanges = Vec::new();
     let mut pending: Option<Frame> = None;
@@ -93,7 +127,7 @@ pub fn exchanges(log: &LogFile) -> Vec<Exchange> {
                 }
             }
             "rx:inputreport" => {
-                let Some(reply) = entry.data.as_deref().and_then(decoded) else {
+                let Some(reply) = entry.data.as_deref().and_then(decoded_unchecked) else {
                     continue;
                 };
                 if !reply.is_reply() {
@@ -125,6 +159,11 @@ pub fn exchanges(log: &LogFile) -> Vec<Exchange> {
 }
 
 /// Reassemble the base and active profile blocks from the captured replies.
+///
+/// Only replies whose checksum was verified take part: the blocks are the
+/// evidence a battery reading rests on, so a reply the device's own checksum
+/// rule rejects is not allowed to fill a block (the vendor page would accept
+/// it, which is exactly why this check lives here).
 pub fn blocks(exchanges: &[Exchange]) -> LoggedBlocks {
     let mut base = BlockBuilder::default();
     let mut profile = BlockBuilder::default();
@@ -133,6 +172,9 @@ pub fn blocks(exchanges: &[Exchange]) -> LoggedBlocks {
         let Some(reply) = exchange.reply else {
             continue;
         };
+        if !reply.checksum_verified() {
+            continue;
+        }
         let builder = match reply.command() {
             CMD_READ_BASE_BLOCK => &mut base,
             CMD_READ_ACTIVE_PROFILE => &mut profile,
@@ -155,11 +197,15 @@ pub fn blocks(exchanges: &[Exchange]) -> LoggedBlocks {
 /// reply to the read arrives while the write is still the pending request and
 /// would be dropped. The reply bytes are the evidence, so they are collected
 /// here without inventing a request for them.
+///
+/// Replies are decoded without the checksum, as the vendor page does; use
+/// [`Frame::checksum_verified`] on the result to see which frames follow the
+/// `0x04`/`0x05` rule.
 pub fn replies(log: &LogFile) -> Vec<Frame> {
     log.entries
         .iter()
         .filter(|entry| entry.event == "rx:inputreport")
-        .filter_map(|entry| entry.data.as_deref().and_then(decoded))
+        .filter_map(|entry| entry.data.as_deref().and_then(decoded_unchecked))
         .filter(|frame| frame.is_reply())
         .collect()
 }
@@ -245,6 +291,11 @@ pub fn diagnose(log: &LogFile) -> CaptureDiagnosis {
 
 fn decoded(hex: &str) -> Option<Frame> {
     decode_logged_report(hex)
+}
+
+fn decoded_unchecked(hex: &str) -> Option<Frame> {
+    let bytes = parse_hex(hex)?;
+    decode_report_bytes_unchecked(&bytes).ok()
 }
 
 fn parse_hex(text: &str) -> Option<Vec<u8>> {
@@ -425,6 +476,97 @@ mod tests {
         let mut bytes = vec![0x00];
         bytes.extend_from_slice(&frame.encode());
         assert_eq!(decode_report_bytes(&bytes).expect("frame"), frame);
+    }
+
+    /// The K99 V3 answers `0x03` with 38 payload bytes and a checksum that does
+    /// not follow the `0x04`/`0x05` rule; the vendor page takes it because it
+    /// never recomputes a reply checksum. The replay has to see that exchange as
+    /// answered instead of reporting "no reply". Verbatim from the 2026-12-30
+    /// vendor-page capture; it carries no serial number.
+    const VENDOR_INFO_REPLY: &str = "aa 03 00 38 26 00 00 00 34 01 31 01 ff ff 2c 53 65 \
+        70 20 32 32 20 32 30 32 36 2c 30 39 3a 35 39 3a 34 34 32 2e 34 47 20 44 6f 6e 67 6c 65 \
+        00*18";
+
+    fn logged(event: &str, data: &str) -> LogEntry {
+        LogEntry {
+            event: event.to_owned(),
+            data: Some(data.to_owned()),
+            message: None,
+        }
+    }
+
+    fn expand_runs(text: &str) -> String {
+        let mut tokens = Vec::new();
+        for token in text.split_whitespace() {
+            match token.split_once('*') {
+                Some((byte, count)) => {
+                    for _ in 0..count.parse::<usize>().expect("run length") {
+                        tokens.push(byte.to_owned());
+                    }
+                }
+                None => tokens.push(token.to_owned()),
+            }
+        }
+        tokens.join(" ")
+    }
+
+    #[test]
+    fn pairs_vendor_replies_that_break_the_checksum_rule() {
+        let request = Frame::request(0x03, 56, 0).expect("request");
+        let log = LogFile {
+            schema: "mchose-webhid-log/1".to_owned(),
+            entries: vec![
+                logged("tx:sendReport", &hex_of(&request.encode())),
+                logged("rx:inputreport", &expand_runs(VENDOR_INFO_REPLY)),
+            ],
+        };
+
+        let pairs = exchanges(&log);
+        assert_eq!(pairs.len(), 1);
+        let reply = pairs[0].reply.expect("vendor reply paired");
+        assert_eq!(reply.command(), 0x03);
+        assert_eq!(reply.length(), 38);
+        assert!(!reply.checksum_verified());
+
+        let frames = replies(&log);
+        assert_eq!(frames.len(), 1);
+        assert!(!frames[0].checksum_verified());
+    }
+
+    #[test]
+    fn blocks_require_a_verified_checksum() {
+        let (log, _, _) = synthetic_log();
+        // Corrupt one payload byte of every `0x05` reply: the exchange still
+        // pairs because replies are read without a checksum, but the block must
+        // not be reassembled from a reply the device's checksum rule rejects.
+        let entries: Vec<_> = log
+            .entries
+            .iter()
+            .map(|entry| {
+                let Some(data) = entry.data.as_deref() else {
+                    return entry.clone();
+                };
+                let bytes = parse_hex(data).expect("hex");
+                if entry.event != "rx:inputreport" || bytes.len() != 64 || bytes[1] != 0x05 {
+                    return entry.clone();
+                }
+                let mut corrupted = bytes.clone();
+                corrupted[20] ^= 0xFF;
+                LogEntry {
+                    event: entry.event.clone(),
+                    data: Some(hex_of(&corrupted)),
+                    message: None,
+                }
+            })
+            .collect();
+        let corrupted = LogFile {
+            schema: log.schema.clone(),
+            entries,
+        };
+
+        let pairs = exchanges(&corrupted);
+        assert!(pairs.iter().any(|pair| pair.reply.is_some()));
+        assert_eq!(blocks(&pairs).profile, None);
     }
 
     /// The vendor page interleaves a read (`0xf1`) and a write (`0xf2`), so the

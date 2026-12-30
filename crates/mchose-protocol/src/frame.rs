@@ -157,6 +157,7 @@ pub struct Frame {
     length: u8,
     offset: u16,
     data: [u8; MAX_DATA],
+    checksum_ok: bool,
 }
 
 impl Frame {
@@ -196,6 +197,7 @@ impl Frame {
             length,
             offset,
             data: payload,
+            checksum_ok: true,
         })
     }
 
@@ -217,6 +219,15 @@ impl Frame {
     /// `true` for device-to-host frames.
     pub fn is_reply(&self) -> bool {
         self.magic == REPLY_MAGIC
+    }
+
+    /// Whether this frame's checksum follows the `0x04`/`0x05` rule.
+    ///
+    /// [`Frame::decode`] only returns frames for which this is `true`;
+    /// [`Frame::decode_unchecked`] reports the real result, so a vendor reply
+    /// that does not follow the rule comes back as `false`.
+    pub fn checksum_verified(&self) -> bool {
+        self.checksum_ok
     }
 
     /// The `length` payload bytes of this frame.
@@ -251,6 +262,25 @@ impl Frame {
 
     /// Parse a 64-byte report and verify magic, length and checksum.
     pub fn decode(report: &[u8]) -> Result<Self, FrameError> {
+        Self::decode_inner(report, true)
+    }
+
+    /// Parse a 64-byte report, checking magic and length but **not** the
+    /// checksum.
+    ///
+    /// The vendor web client matches a reply on magic, command, length
+    /// (`<=` the requested length) and offset only — it never recomputes the
+    /// reply checksum (`_isMatch` in the GLW driver of the official page). The
+    /// K99 V3 uses that freedom: the replies to `0x03` and `0xa9` fail the
+    /// checksum rule the `0x04`/`0x05` replies follow, so an offline analysis
+    /// of the vendor page needs this entry point. Device traffic stays on
+    /// [`Frame::decode`], and [`Frame::checksum_verified`] tells the two apart
+    /// afterwards.
+    pub fn decode_unchecked(report: &[u8]) -> Result<Self, FrameError> {
+        Self::decode_inner(report, false)
+    }
+
+    fn decode_inner(report: &[u8], verify_checksum: bool) -> Result<Self, FrameError> {
         if report.len() != REPORT_LEN {
             return Err(FrameError::InvalidReportLength {
                 actual: report.len(),
@@ -266,25 +296,29 @@ impl Frame {
         }
         let mut data = [0u8; MAX_DATA];
         data.copy_from_slice(&report[INDEX_DATA..]);
-        let frame = Self {
+        let mut frame = Self {
             magic,
             command: report[INDEX_COMMAND],
             length,
             offset: u16::from_le_bytes([report[INDEX_OFFSET_LO], report[INDEX_OFFSET_LO + 1]]),
             data,
+            checksum_ok: false,
         };
         let expected = frame.checksum();
         let actual = report[INDEX_CHECKSUM];
-        if expected != actual {
+        let checksum_ok = if expected == actual {
+            true
+        } else {
             // Byte 7 was `0x00` in every captured frame, so a device that
             // includes it in the sum cannot be told apart from one that does
             // not. Accept that variant instead of rejecting a valid reply.
             let reserved = report[INDEX_RESERVED];
-            let with_reserved = expected.wrapping_add(reserved);
-            if reserved == 0 || with_reserved != actual {
-                return Err(FrameError::ChecksumMismatch { expected, actual });
-            }
+            reserved != 0 && expected.wrapping_add(reserved) == actual
+        };
+        if verify_checksum && !checksum_ok {
+            return Err(FrameError::ChecksumMismatch { expected, actual });
         }
+        frame.checksum_ok = checksum_ok;
         Ok(frame)
     }
 
@@ -388,6 +422,78 @@ mod tests {
         );
         let battery = crate::glw::parse_battery(&profile).expect("battery");
         assert_eq!((battery.percent, battery.charging), (75, false));
+    }
+
+    /// The K99 V3 answers `0x03` ("device info": firmware versions, build
+    /// date, mode string) with 38 payload bytes and a checksum that does not
+    /// follow the `0x04`/`0x05` rule. The vendor page accepts it because it
+    /// never recomputes a reply checksum, so capture analysis must be able to
+    /// read it while `decode` keeps rejecting it. Verbatim from the 2026-12-30
+    /// vendor-page capture; it carries no serial number.
+    const VENDOR_INFO_REPLY: &str = "aa 03 00 38 26 00 00 00 34 01 31 01 ff ff 2c 53 65 \
+        70 20 32 32 20 32 30 32 36 2c 30 39 3a 35 39 3a 34 34 32 2e 34 47 20 44 6f 6e 67 6c 65 \
+        00*18";
+
+    #[test]
+    fn accepts_the_vendor_info_reply_that_breaks_the_checksum_rule() {
+        let report = parse_captured(VENDOR_INFO_REPLY);
+        assert!(matches!(
+            Frame::decode(&report),
+            Err(FrameError::ChecksumMismatch { .. })
+        ));
+
+        let frame = Frame::decode_unchecked(&report).expect("vendor reply");
+        assert!(frame.is_reply());
+        assert!(!frame.checksum_verified());
+        assert_eq!(frame.command(), 0x03);
+        assert_eq!(frame.length(), 38);
+        assert_eq!(frame.offset(), 0);
+        assert_eq!(&frame.data()[..2], &[0x34, 0x01], "fw 1.34");
+        assert_eq!(&frame.data()[2..4], &[0x31, 0x01], "rf fw 1.31");
+    }
+
+    /// A reply may fill the bytes behind `len` with stale data and sum only
+    /// the `len` payload bytes — the shape of the captured `0xa9` answer. The
+    /// trailing bytes are synthetic here, the captured ones carry a serial.
+    #[test]
+    fn accepts_a_reply_whose_checksum_covers_only_the_payload() {
+        let mut report = [0u8; REPORT_LEN];
+        report[0] = REPLY_MAGIC;
+        report[1] = 0xA9;
+        report[3] = 1u8.wrapping_add(0x75);
+        report[4] = 1;
+        report[8] = 0x75;
+        report[9..16].copy_from_slice(b"nknw919");
+
+        assert!(matches!(
+            Frame::decode(&report),
+            Err(FrameError::ChecksumMismatch { .. })
+        ));
+        let frame = Frame::decode_unchecked(&report).expect("vendor reply");
+        assert_eq!(frame.command(), 0xA9);
+        assert_eq!(frame.length(), 1);
+        assert_eq!(frame.data(), &[0x75]);
+        assert!(!frame.checksum_verified());
+    }
+
+    #[test]
+    fn decode_unchecked_still_rejects_foreign_magic_and_long_lengths() {
+        let mut report = [0u8; REPORT_LEN];
+        report[0] = 0xAA;
+        report[4] = (MAX_DATA + 1) as u8;
+        assert_eq!(
+            Frame::decode_unchecked(&report),
+            Err(FrameError::DataTooLong {
+                length: (MAX_DATA + 1) as u8
+            })
+        );
+
+        report[4] = 0;
+        report[0] = 0x13;
+        assert_eq!(
+            Frame::decode_unchecked(&report),
+            Err(FrameError::UnknownMagic { actual: 0x13 })
+        );
     }
 
     #[test]

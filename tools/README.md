@@ -21,6 +21,8 @@ tools/check-env.sh --ssh
 
 `inputreport` 监听会在第一次见到设备时挂上：`requestDevice()` 返回的设备、`open()`、以及任意一次 `sendReport`/`sendFeatureReport`/`receiveFeatureReport` 调用的对象都会补挂，并各记一条 `device:attached`。所以“先把 logger 粘好、再点网页连接设备”也能抓到回复——旧版只在粘贴瞬间和 `connect` 事件上挂，那时 `getDevices()` 还是空的，`requestDevice()` 又不触发 `connect`，结果就是只有 `tx` 没有 `rx`。`mchose replay` 会在这种日志末尾打印“无回复诊断”，直接指出缺少 `device:attached` 和拒绝原因。
 
+回放回复时不要求校验和：官方页面只按 magic / 命令 / 长度（`<=` 请求长度）/ 偏移匹配回复，K99 V3 对 `0x03`、`0xa9` 的回复也确实不满足 `0x04`/`0x05` 的校验规则，`mchose replay` 会把这些帧单独计数（`--json` 的 `unverified_replies`）；重组 base/profile 块仍然只接受校验和通过的回复。官方页面的命令语义（`0x03` getInfo、`0x05` getFuncConfig、`0x07`/`0x08` getKeyMatrix、`0xa0` getKeyTrigger、`0xf1`/`0xf2` get/setCustomData、`0xa9` endCalibration 等）记录在 `crates/mchose-protocol/src/glw.rs` 的模块注释里，**项目本身仍然只发送 `0x04`/`0x05`**。
+
 连接设备后，在关键操作前后打标记：
 
 ```js

@@ -21,6 +21,46 @@
 //! The one-shot battery commands of older MCHOSE models (command `0x03` on the
 //! bridge project) are not implemented either: they are unverified for the K99
 //! V3 and would be an unnecessary write-shaped exchange.
+//!
+//! # What the vendor web client does with the same device (observed, not sent)
+//!
+//! The 2026-12-30 vendor-page capture (K99 V3 2.4G) plus the official web
+//! client's own GLW driver — the page picks that driver for `3837:3033` by its
+//! `manufacture === "glw"` branch — pin down the command byte space. Only the
+//! read commands `0x04`/`0x05` above are implemented here; the rest is recorded
+//! so analysis does not have to guess:
+//!
+//! | Cmd | Vendor driver call | Meaning |
+//! | --- | --- | --- |
+//! | `0x03` | `getInfo` → read 56 @ 0 | device/firmware info; reply is 38 bytes: `u16` LE firmware (`0x0134` = 1.34), `u16` LE RF firmware (`0x0131` = 1.31), `0xffff`, ASCII `,Sep 22 2026,09:59:44`, `2.4G Dongle` |
+//! | `0x04` | `getBase` → read 56 @ 0 | base block (this project) |
+//! | `0x05` | `getFuncConfig(profile)` → read 64 @ `64 * profile` | active profile block (this project) |
+//! | `0x06` | `setFuncConfig` | write profile block |
+//! | `0x07` / `0x08` | `getKeyMatrix(layer)` | per-layer key matrix, `56`-byte chunks over a `512`-byte stride |
+//! | `0x09` | write key matrix | write |
+//! | `0x0e` | `setBase` | write base block |
+//! | `0xa0` | `getKeyTrigger(layer)` | key trigger/actuation data, `1024` bytes per layer in `56`-byte chunks |
+//! | `0xa9` | `endCalibration` | write-shaped (`[0]`), part of a calibration sequence |
+//! | `0xf1` / `0xf2` | `getCustomData` / `setCustomData` | custom-parameter store, readable/writable in `56`-byte chunks (ASCII JSON on this device) |
+//!
+//! Two reply facts matter for offline analysis and are not visible from the
+//! `0x04`/`0x05` traffic alone:
+//!
+//! * The vendor client matches a reply on magic, command, length (`<=` the
+//!   requested length) and offset only; it never recomputes the reply checksum.
+//!   The K99 V3 accordingly answers `0x03` and `0xa9` with checksums that do
+//!   not follow the `0x04`/`0x05` rule — see [`crate::frame::Frame::decode_unchecked`].
+//! * The vendor page shows battery in 10 % buckets (`75-84` → `80`), which is
+//!   why the same device reads `75 %` here and `80 %` on the official page.
+//!
+//! The vendor parser for the `0x05` block names these bytes (0-based offsets):
+//! `e[1]` macOS/win layer, `e[4]` report rate + tick rate, `e[5]` dead zone,
+//! `e[6]` win/lock bits, `e[7]` tachyon/rapid-trigger/debounce bits, `e[20]`
+//! "rt smart", `e[32]` battery + charging bit, `e[33]` roller type, `e[34]`
+//! work mode, `e[35]` sleep time, `e[36]` sleep mode, `e[37]` RF/BT channel,
+//! `e[38]` 2.4G report rate. That explains the bytes seen drifting between the
+//! 12-29 and 12-30 captures: offset `4` (rate) and offset `35` (sleep time) are
+//! vendor settings that changed between sessions, not battery.
 
 use crate::frame::MAX_DATA;
 use serde::{Deserialize, Serialize};
@@ -72,8 +112,10 @@ pub const CONSTANT_100_OFFSET: usize = 25;
 pub struct BatteryStatus {
     /// Exact percentage the device reports (`0..=100`).
     ///
-    /// The vendor client rounds this to 10 % steps (`BATTERY_RANGE_TO_LEVEL`);
-    /// MCHOSE Linux shows the exact value instead.
+    /// The vendor web client decodes the same byte (`127 & e[32]`, charging
+    /// `e[32] >> 7 & 1`) but displays it in 10 % buckets, so the official page
+    /// shows `80 %` for this device's `75 %`. MCHOSE Linux keeps the exact
+    /// value and may offer its own display-granularity option later.
     pub percent: u8,
     /// `true` when [`CHARGING_BIT`] is set, i.e. the cable is plugged in.
     pub charging: bool,
