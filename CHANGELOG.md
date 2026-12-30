@@ -22,7 +22,9 @@
 - **真机只读探测（hidraw 路径）**：`mchose probe [--device /dev/hidrawN] [--json]` 与桌面设备页的“GLW 只读探测”按钮。只打开 MCHOSE 的 GLW 配置集合（`0001:0000`），只发送 `0x04`/`0x05` 读命令；2026-12-30 在 K99 V3 2.4G（`3837:3033`，`/dev/hidraw1`）上实测返回 75%（未充电），base/profile block 与 WebHID 抓包一致；
 - `mchose-hid::channel`：工作区里唯一打开 `/dev/hidraw*` 做 I/O 的模块，只接受 `/dev/hidraw<N>` 路径，`O_NONBLOCK` 打开后按 1 ms 轮询读（无 `unsafe`，只用 `libc::O_NONBLOCK` 常量）；
 - `mchose-core::transport::HidrawTransport` 与 `mchose-core::probe::probe_hidraw` / `ProbeError`：把 GLW 帧接到真实节点，桌面端只把解码后的电量传给前端；
-- `mchose-protocol::glw::{READ_ONLY_COMMANDS, is_read_only_command}` 与 `ExchangeError::Disallowed`：读命令白名单收进协议层。
+- `mchose-protocol::glw::{READ_ONLY_COMMANDS, is_read_only_command}` 与 `ExchangeError::Disallowed`：读命令白名单收进协议层；
+- `mchose replay` 新增“设备回复总览”：`replay::replies()`/`replay::reply_groups()` 把日志里所有设备回复按命令分组（含没能和请求配对的那些），用来读官方页面的会话 A（`0x03`/`0xf1`/`0xf2`/`0xa9` 的回复会明确标注“未确认：仅观察记录，项目不会发送”），`--json` 同步增加 `replies` 与 `reply_commands`；
+- `tools/webhid-logger.js` 记录被拒绝的 WebHID 调用（`logger:tx-rejected`，含方法名、reportId 与错误文本，并在 Console 打 `console.warn`）；上次会话 A 只有 `tx` 没有 `rx` 的原因是 `InvalidStateError`，现在从日志本身就能看出来。
 
 ### Changed
 

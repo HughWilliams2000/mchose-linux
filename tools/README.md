@@ -17,6 +17,8 @@ tools/check-env.sh --ssh
 
 在 Chrome 中打开官方 WebHID 驱动后，把该文件内容粘贴到 DevTools Console。它会包装 `HIDDevice` 的发送方法并监听输入报告，不改变页面行为。
 
+如果页面的调用被拒绝（例如 `InvalidStateError`），日志里会多出一条 `logger:tx-rejected`（含方法名与错误文本），Console 也会打印 `[MCHOSE] sendReport rejected: ...`。这是“只有 `tx` 没有 `rx`”的常见原因。
+
 连接设备后，在关键操作前后打标记：
 
 ```js

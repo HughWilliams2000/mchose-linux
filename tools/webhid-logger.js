@@ -141,6 +141,29 @@
 
       const result = Reflect.apply(original, this, args);
 
+      // A rejected call is the most common reason a capture has `tx` entries
+      // but no `rx` at all (for example `InvalidStateError` when the device is
+      // still busy). Record it so the dump alone tells why nothing came back.
+      // The observer is attached to the original promise, so the page still
+      // receives the same promise it would have received anyway.
+      if (result && typeof result.then === "function") {
+        result.then(undefined, (error) => {
+          try {
+            const message = String(error);
+            console.warn(`[MCHOSE] ${name} rejected: ${message}`);
+            record("logger:tx-rejected", {
+              method: name,
+              reportId: args[0],
+              message,
+              vendorId: this.vendorId,
+              productId: this.productId,
+            });
+          } catch (_) {
+            // Logging must never break the official page's event handler.
+          }
+        });
+      }
+
       if (name === "receiveFeatureReport" && result && typeof result.then === "function") {
         return result.then((value) => {
           try {
