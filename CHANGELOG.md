@@ -19,9 +19,17 @@
 - `mchose replay <webhid-log.json> [--json]`：离线回放本地 WebHID 日志，重组 base/profile block 并解码电量；
 - `mchose list` 增加 usage 列并标注 `[GLW-CONFIG]`；桌面 UI 设备卡片显示 usage 与 GLW 标记。
 - `tools/webhid-read-probe.js`：Chrome 控制台只读探测脚本，只发送 GLW 读命令 `0x04`/`0x05`（56+8 分片），记录请求/回复并按 `mchose-webhid-log/1` 保存，可用 `mchose replay` 离线验证帧布局假设。
+- **真机只读探测（hidraw 路径）**：`mchose probe [--device /dev/hidrawN] [--json]` 与桌面设备页的“GLW 只读探测”按钮。只打开 MCHOSE 的 GLW 配置集合（`0001:0000`），只发送 `0x04`/`0x05` 读命令；2026-12-30 在 K99 V3 2.4G（`3837:3033`，`/dev/hidraw1`）上实测返回 75%（未充电），base/profile block 与 WebHID 抓包一致；
+- `mchose-hid::channel`：工作区里唯一打开 `/dev/hidraw*` 做 I/O 的模块，只接受 `/dev/hidraw<N>` 路径，`O_NONBLOCK` 打开后按 1 ms 轮询读（无 `unsafe`，只用 `libc::O_NONBLOCK` 常量）；
+- `mchose-core::transport::HidrawTransport` 与 `mchose-core::probe::probe_hidraw` / `ProbeError`：把 GLW 帧接到真实节点，桌面端只把解码后的电量传给前端；
+- `mchose-protocol::glw::{READ_ONLY_COMMANDS, is_read_only_command}` 与 `ExchangeError::Disallowed`：读命令白名单收进协议层。
 
 ### Changed
 
+- `mchose-protocol::transport::exchange` 现在在写入前强制只读命令白名单（非 `0x04`/`0x05` 或回复帧直接返回 `ExchangeError::Disallowed`，不会写出任何字节），并跳过与本次请求无关的 input report（键盘报文、其它命令的应答）继续等真正的回复，直到超时；
+- `mchose probe` 不带 `--mock` 时走真机只读路径（此前会报错退出）；`--mock` 与真机共用同一套 `probe()` 与分片逻辑；
+- 桌面 UI 首页新增“GLW 只读探测”面板（只读、按钮触发），状态栏与说明文字改为“只读 · 0x04/0x05”；Rust 端新增 `probe_glw_device` 命令，只把解码后的电量/充电传给 WebView，block 数据不出 Rust；
+- `mchose list` 末尾的提示改为说明 `mchose probe` 只会打开 GLW 配置集合并只发送读命令。
 - **GLW 帧布局修正为真机确认的 8 字节帧头**（2026-12-29，K99 V3 2.4G `3837:3033`，A 级读证据）：帧头是 `magic cmd 00 sum len offLo offHi 00`，数据区是第 `8..63` 共 56 字节（此前误按 7 字节帧头、57 字节数据区）。修正后 `profile[32] = 0x4b` → 75%（未充电），而旧布局会读成 0%；`base`/`profile` 的尾部填充（`0xa2`/`0x10`）也不再被中间的 `0x00` 打断；常量 `0x64` 从偏移 10 改到偏移 25（`CONSTANT_100_OFFSET`，实测偏移 10 是 `0x03`）；`tools/webhid-read-probe.js` 同步改到 8 字节帧头。解码同时接受“校验和包含第 7 字节”的变体（实测该字节恒为 `0x00`，两者无法区分）。
 - `mchose-protocol` 的证据等级由 B/C 假设升级为 A 级（仅读）：`frame.rs` 的单元测试改用真机抓包的四帧回复；`mchose replay` 对真机日志输出 75%（未充电）。
 - `tools/usbmon-capture.sh` 在没有 `tshark` 时回退到 `dumpcap`；`tools/check-env.sh` 增加 dumpcap、wireshark 组、debugfs 挂载、usbmon 设备文件和 udev 规则内容检查。
@@ -33,6 +41,8 @@
 
 - 当前不提供任何设备写入命令、固件升级或恢复出厂功能。
 - 不接管标准键盘、鼠标或 Consumer Control 接口。
+- 只读命令白名单在两层强制：`mchose-protocol` 的 `exchange()` 在写入前校验，`mchose-core` 的 `HidrawTransport` 再校验一次（绕过 `exchange` 也无法把写入、回复帧或畸形报文写进节点）；
+- 真机节点只在通过 `mchose-hid::select_glw_config_node`（MCHOSE 厂商 ID + `0001:0000`）后才打开；`mchose probe --device` 只能从已枚举结果里挑，且仍要求该节点通过同一判断；`/dev/hidraw*` 之外、键盘/鼠标/`FF31`/`FF70` 集合都会被拒绝。
 
 ### Fixed
 

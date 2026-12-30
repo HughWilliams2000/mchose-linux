@@ -77,7 +77,7 @@
           </div>
           <div class="topbar-status">
             <span class="status-dot" aria-hidden="true"></span>
-            <span>只读枚举</span>
+            <span>只读 · 0x04/0x05</span>
           </div>
         </header>
 
@@ -88,7 +88,8 @@
               <h2>先识别，再配置。</h2>
               <p>
                 这是一个社区驱动的 Linux 配置工具。标准键盘、鼠标和媒体键继续由 Linux
-                内核处理；本应用只接触 HID 配置集合。当前版本只做设备枚举，不发送任何 HID 报文。
+                内核处理；本应用只接触 HID 配置集合。当前版本只做只读探测：最多向 MCHOSE 的
+                配置集合发送 GLW 读命令 0x04/0x05 读取状态块，不含任何写入。
               </p>
               <div class="chip-row">
                 <span class="chip">USB 3837:2020</span>
@@ -128,9 +129,29 @@
             </div>
           </div>
 
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <p class="panel-kicker">02 / READ-ONLY PROBE</p>
+                <h2>GLW 只读探测</h2>
+              </div>
+              <button class="button" id="probe-glw" type="button">
+                <span class="button-icon" aria-hidden="true">◉</span>
+                读取电量
+              </button>
+            </div>
+            <p class="muted">
+              只打开 MCHOSE 的 GLW 配置集合（usage <code>0001:0000</code>），只发送已确认的读命令
+              <code>0x04</code>（base block）与 <code>0x05</code>（active profile block）。键盘、鼠标与
+              FF31/FF70 厂商集合不会被打开，也不会发送任何写入、恢复出厂或固件命令。
+            </p>
+            <div class="alert hidden" id="probe-error" role="alert"></div>
+            <div class="summary-row" id="probe-result" aria-live="polite"></div>
+          </div>
+
           <div class="split-grid">
             <div class="panel compact">
-              <p class="panel-kicker">02 / NEXT STEP</p>
+              <p class="panel-kicker">03 / NEXT STEP</p>
               <h2>接入网页版原型</h2>
               <p class="muted">
                 在协议证据阶段，我们使用 Debian 13 上的 Chrome 官方 WebHID 页面和
@@ -143,7 +164,7 @@
               </ol>
             </div>
             <div class="panel compact">
-              <p class="panel-kicker">03 / SAFETY</p>
+              <p class="panel-kicker">04 / SAFETY</p>
               <h2>写入开关尚未打开</h2>
               <p class="muted">
                 在协议命令得到实机回读证据之前，应用不会开放按键、灯效或性能写入。

@@ -138,6 +138,47 @@ async function loadDevices() {
   }
 }
 
+// Read-only GLW probe: asks the Rust side to open the MCHOSE 0001:0000
+// collection and send only the confirmed read commands 0x04/0x05. The blocks
+// stay in Rust; only the decoded battery status reaches the UI.
+async function probeGlw() {
+  const button = $("#probe-glw");
+  const errorBox = $("#probe-error");
+  const result = $("#probe-result");
+  button.disabled = true;
+  result.replaceChildren();
+  errorBox.classList.add("hidden");
+  errorBox.textContent = "";
+
+  try {
+    if (!window.__TAURI__?.core?.invoke) {
+      throw new Error("未检测到 Tauri 运行时，请通过 cargo tauri dev 或安装包启动。");
+    }
+
+    const status = await window.__TAURI__.core.invoke("probe_glw_device");
+    if (!status) {
+      result.append(summaryChip("状态", "未找到 GLW 配置集合（0001:0000）"));
+      return;
+    }
+
+    result.append(summaryChip("节点", `${status.hidraw} · ${status.dev_path}`));
+    if (status.name) result.append(summaryChip("设备", status.name));
+    if (status.battery) {
+      result.append(
+        summaryChip("电量", `${status.battery.percent}%`),
+        summaryChip("充电", status.battery.charging ? "是" : "否"),
+      );
+    } else {
+      result.append(summaryChip("电量", "无法解析（block 布局与实测布局不符）"));
+    }
+  } catch (error) {
+    errorBox.textContent = `只读探测失败：${error instanceof Error ? error.message : String(error)}`;
+    errorBox.classList.remove("hidden");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function switchPage(pageId) {
   for (const button of $$(".nav-item")) {
     const active = button.dataset.page === pageId;
@@ -168,4 +209,5 @@ for (const button of $$(".nav-item")) {
 }
 
 $("#refresh-devices").addEventListener("click", loadDevices);
+$("#probe-glw").addEventListener("click", probeGlw);
 loadDevices();

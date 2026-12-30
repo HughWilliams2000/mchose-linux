@@ -31,11 +31,15 @@ sudo apt install ./mchose-linux_0.1.0_amd64.deb
 ## 当前能做什么
 
 - 桌面应用 `/usr/bin/mchose-linux`：只读列出本机 MCHOSE hidraw 节点（型号、VID:PID、usage page 等），并标出 GLW 配置集合（`0001:0000`）；
+- 设备页的 **GLW 只读探测**：只打开 MCHOSE 的 `0001:0000` 集合，只发送已确认的读命令 `0x04`（base block）与 `0x05`（active profile block），显示设备返回的精确电量与充电状态（K99 V3 2.4G 已实测，2026-12-30）；
 - 设备序列号默认显示为 `<redacted>`，不进入界面与日志；
 - `.deb` 目前只装桌面应用；`mchose` CLI 需从源码运行：
   - `cargo run -p mchose-cli -- list [--json] [--full]`（`--full` 才输出原始序列号）；
-  - `cargo run -p mchose-cli -- probe --mock [--json]`：用合成设备验证 GLW 只读探测流程（真机只读探测尚未开启）；
+  - `cargo run -p mchose-cli -- probe [--device /dev/hidrawN] [--json]`：真机只读探测（只对 MCHOSE `0001:0000` 节点生效，只发送 `0x04`/`0x05`）；
+  - `cargo run -p mchose-cli -- probe --mock [--json]`：用合成设备验证同一套只读流程，不接触任何真实节点；
   - `cargo run -p mchose-cli -- replay <webhid-log.json> [--json]`：离线回放 `tools/webhid-logger.js` 或 `tools/webhid-read-probe.js` 的本地日志。
+
+当前仍**不包含任何写入、恢复出厂或固件升级命令**：所有写命令都要先有 A 级证据（写前/写后读 + 重连回读），才会进入稳定版。
 
 ## 文档
 
