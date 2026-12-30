@@ -27,6 +27,7 @@
 - `tools/webhid-logger.js` 记录被拒绝的 WebHID 调用（`logger:tx-rejected`，含方法名、reportId 与错误文本，并在 Console 打 `console.warn`）；上次会话 A 只有 `tx` 没有 `rx` 的原因是 `InvalidStateError`，现在从日志本身就能看出来。
 - `mchose replay` 新增“无回复诊断”（`replay::diagnose()` / `CaptureDiagnosis`）：当日志里一帧回复都没有时，直接列出请求数、原始输入报告数、`device:attached` 是否出现、以及 `open()` / report 调用的拒绝原因（相同文本合并为 `×N`）；`--json` 同步增加 `diagnosis` 对象；
 - `mchose-protocol::frame::{Frame::decode_unchecked, Frame::checksum_verified}` 与 `replay::decode_report_bytes_unchecked`：官方网页的 GLW 驱动只按 magic / 命令 / 长度（`<=` 请求长度）/ 偏移匹配回复，**从不重算回复校验和**；K99 V3 的 `0x03` 回复（38 字节，`0x38` 而非按 `0x04`/`0x05` 规则算出的 `0x80`）和 `0xa9` 回复（校验和只覆盖 `len` 字节）都不符合 `0x04`/`0x05` 的校验规则。回放现在按官方页面的方式读取回复，`mchose replay` 对 2026-12-30 的会话 A 日志从“61 帧请求、56 帧有回复”变为 **61/61**，`0x03`/`0xa9` 不再被误报为“无回复”；`--json` 增加 `unverified_replies`，文本输出对这类回复单独标注；**block 重组仍然只接受校验和验证通过的回复**（`replay::blocks`），所以电量证据不受影响；
+- x86_64 `.deb` 安装验收通过（2026-12-30）：`sudo apt install --reinstall ./target/release/bundle/deb/mchose-linux_0.1.0_amd64.deb` 后启动应用，设备页点“读取电量”显示 `hidraw1 · /dev/hidraw1`、`MCHOSE K99 V3 2.4G`、`电量 75%`、`充电 否`；同一设备在官方网页上显示 80% 是因为官方页面把精确电量按 10% 档位取整。
 - `tools/webhid-logger.js` 不再只在粘贴瞬间和 `connect` 事件上挂 `inputreport` 监听：`open()`、`requestDevice()` 返回的设备、以及任何一次 `sendReport`/`sendFeatureReport`/`receiveFeatureReport` 调用的 `this` 都会补挂（`device:attached` 会记录一次），并新增 `logger:open-rejected` 与 Console 的 `[MCHOSE] open rejected: ...`。2026-12-30 的会话 A 日志（92 帧 `tx`、0 帧 `rx`、无 `device:attached`）就是旧版没有挂上监听导致的——“先粘 logger 再连接设备”时 `getDevices()` 是空的，而 `requestDevice()` 不会触发 `connect` 事件。
 
 ### Changed
