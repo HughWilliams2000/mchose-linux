@@ -377,6 +377,8 @@ fn replay_log(args: &[String]) -> ExitCode {
         .iter()
         .filter(|exchange| exchange.reply.is_some())
         .count();
+    let replies = replay::replies(&log);
+    let reply_groups = replay::reply_groups(&replies);
     let blocks = replay::blocks(&exchanges);
     let battery = blocks
         .profile
@@ -388,6 +390,15 @@ fn replay_log(args: &[String]) -> ExitCode {
             "schema": log.schema,
             "exchanges": exchanges.len(),
             "paired": paired,
+            "replies": replies.len(),
+            "reply_commands": reply_groups
+                .iter()
+                .map(|group| serde_json::json!({
+                    "command": group.command,
+                    "frames": group.frames,
+                    "offsets": group.offsets,
+                }))
+                .collect::<Vec<_>>(),
             "base_block": blocks.base.map(|block| block.to_vec()),
             "profile_block": blocks.profile.map(|block| block.to_vec()),
             "battery": battery,
@@ -417,6 +428,24 @@ fn replay_log(args: &[String]) -> ExitCode {
             request.offset(),
             request.length(),
             state
+        );
+    }
+    println!("设备回复总览: {} 帧（按命令分组，含未配对）", replies.len());
+    for group in &reply_groups {
+        let offsets = group
+            .offsets
+            .iter()
+            .map(u16::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let known = if mchose_protocol::glw::is_read_only_command(group.command) {
+            "已确认的只读命令"
+        } else {
+            "未确认：仅观察记录，项目不会发送"
+        };
+        println!(
+            "  cmd=0x{:02x}  {:>3} 帧  off=[{}]  {}",
+            group.command, group.frames, offsets, known
         );
     }
     match &blocks.base {
